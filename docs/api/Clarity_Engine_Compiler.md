@@ -70,12 +70,12 @@ caller's buffer if a template closed clarity's buffer illegally.
 
 ## Public Constants
 
-- **COMPILER_VERSION** = `32`
+- **COMPILER_VERSION** = `33`
 - **INTERNAL_PREFIX** = `'__c_'`
 
 ## Public methods
 
-### __construct() · <small>[🗎](../../src/Engine/Compiler.php#L292)</small>
+### __construct() · <small>[🗎](../../src/Engine/Compiler.php#L303)</small>
 
 `public function __construct(): mixed`
 
@@ -86,7 +86,7 @@ caller's buffer if a template closed clarity's buffer illegally.
 
 ---
 
-### default() · <small>[🗎](../../src/Engine/Compiler.php#L297)</small>
+### default() · <small>[🗎](../../src/Engine/Compiler.php#L308)</small>
 
 `public static function default(): static`
 
@@ -97,7 +97,7 @@ caller's buffer if a template closed clarity's buffer illegally.
 
 ---
 
-### setRegistry() · <small>[🗎](../../src/Engine/Compiler.php#L309)</small>
+### setRegistry() · <small>[🗎](../../src/Engine/Compiler.php#L320)</small>
 
 `public function setRegistry(Clarity\Engine\Registry $registry): static`
 
@@ -114,7 +114,7 @@ caller's buffer if a template closed clarity's buffer illegally.
 
 ---
 
-### setDebugMode() · <small>[🗎](../../src/Engine/Compiler.php#L316)</small>
+### setDebugMode() · <small>[🗎](../../src/Engine/Compiler.php#L327)</small>
 
 `public function setDebugMode(bool $debug): static`
 
@@ -131,7 +131,7 @@ caller's buffer if a template closed clarity's buffer illegally.
 
 ---
 
-### setPolicy() · <small>[🗎](../../src/Engine/Compiler.php#L341)</small>
+### setPolicy() · <small>[🗎](../../src/Engine/Compiler.php#L352)</small>
 
 `public function setPolicy(Clarity\Engine\Policy $policy): static`
 
@@ -153,7 +153,7 @@ rule can never be granted in one half of the compiler and denied in the other.
 
 ---
 
-### compile() · <small>[🗎](../../src/Engine/Compiler/CompilerCoreTrait.php#L27)</small>
+### compile() · <small>[🗎](../../src/Engine/Compiler/CompilerCoreTrait.php#L28)</small>
 
 `public function compile(string $templateName, Clarity\Template\TemplateLoader $loader): Clarity\Engine\CompiledTemplate`
 

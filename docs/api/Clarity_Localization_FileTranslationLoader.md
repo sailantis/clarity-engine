@@ -29,7 +29,7 @@ at least as new as its source and is regenerated when the source file is newer.
 | Name | Type | Default | Description |
 |---|---|---|---|
 | `$translationsPath` | string | - | Directory containing the translation files. |
-| `$cachePath` | string\|null | `null` | Directory for generated caches. Defaults to<br>`sys_get_temp_dir()/clarity_translations/<md5 of translationsPath>`. |
+| `$cachePath` | string\|null | `null` | Directory for generated caches. Defaults to<br>`sys_get_temp_dir()/clarity_translations/<xxh128 of translationsPath>`. |
 
 **Return value**
 

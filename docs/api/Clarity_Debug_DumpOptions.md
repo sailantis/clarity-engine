@@ -60,20 +60,20 @@ debug is enabled, so call setDebugMode() again to change it.
 
 ### create() · <small>[🗎](../../src/Debug/DumpOptions.php#L63)</small>
 
-`public static function create(): self`
+`public static function create(): Clarity\Debug\DumpOptions`
 
 Creates an instance with default options.
 
 **Return value**
 
-- Type: `self`
+- Type: [DumpOptions](Clarity_Debug_DumpOptions.md)
 
 
 ---
 
 ### maxDepth() · <small>[🗎](../../src/Debug/DumpOptions.php#L71)</small>
 
-`public function maxDepth(int $maxDepth): self`
+`public function maxDepth(int $maxDepth): Clarity\Debug\DumpOptions`
 
 Sets the maximum nesting depth rendered.
 
@@ -85,14 +85,14 @@ Sets the maximum nesting depth rendered.
 
 **Return value**
 
-- Type: `self`
+- Type: [DumpOptions](Clarity_Debug_DumpOptions.md)
 
 
 ---
 
 ### maxItems() · <small>[🗎](../../src/Debug/DumpOptions.php#L80)</small>
 
-`public function maxItems(int $maxItems): self`
+`public function maxItems(int $maxItems): Clarity\Debug\DumpOptions`
 
 Sets the maximum number of array items shown per level.
 
@@ -104,14 +104,14 @@ Sets the maximum number of array items shown per level.
 
 **Return value**
 
-- Type: `self`
+- Type: [DumpOptions](Clarity_Debug_DumpOptions.md)
 
 
 ---
 
 ### maskKeys() · <small>[🗎](../../src/Debug/DumpOptions.php#L92)</small>
 
-`public function maskKeys(array $maskKeys): self`
+`public function maskKeys(array $maskKeys): Clarity\Debug\DumpOptions`
 
 Replaces the mask list. A key is masked when its name contains one of
 these substrings, case-insensitively. Array keys and object property names are checked.
@@ -124,14 +124,14 @@ these substrings, case-insensitively. Array keys and object property names are c
 
 **Return value**
 
-- Type: `self`
+- Type: [DumpOptions](Clarity_Debug_DumpOptions.md)
 
 
 ---
 
 ### maskKey() · <small>[🗎](../../src/Debug/DumpOptions.php#L101)</small>
 
-`public function maskKey(string $maskKey): self`
+`public function maskKey(string $maskKey): Clarity\Debug\DumpOptions`
 
 Adds a substring to the mask list.
 
@@ -143,14 +143,14 @@ Adds a substring to the mask list.
 
 **Return value**
 
-- Type: `self`
+- Type: [DumpOptions](Clarity_Debug_DumpOptions.md)
 
 
 ---
 
 ### unmaskKey() · <small>[🗎](../../src/Debug/DumpOptions.php#L110)</small>
 
-`public function unmaskKey(string $maskKey): self`
+`public function unmaskKey(string $maskKey): Clarity\Debug\DumpOptions`
 
 Removes a substring from the mask list.
 
@@ -162,14 +162,14 @@ Removes a substring from the mask list.
 
 **Return value**
 
-- Type: `self`
+- Type: [DumpOptions](Clarity_Debug_DumpOptions.md)
 
 
 ---
 
 ### forceToTemplate() · <small>[🗎](../../src/Debug/DumpOptions.php#L124)</small>
 
-`public function forceToTemplate(bool $forceToTemplate = true): self`
+`public function forceToTemplate(bool $forceToTemplate = true): Clarity\Debug\DumpOptions`
 
 CLI only. When true, dump() returns the rendered string instead of
 writing it to STDERR. When false (default), dump() writes to STDERR and
@@ -183,14 +183,14 @@ returns ''. dd() always writes to STDERR and ignores this option.
 
 **Return value**
 
-- Type: `self`
+- Type: [DumpOptions](Clarity_Debug_DumpOptions.md)
 
 
 ---
 
 ### showPanel() · <small>[🗎](../../src/Debug/DumpOptions.php#L133)</small>
 
-`public function showPanel(bool $showPanel = true): self`
+`public function showPanel(bool $showPanel = true): Clarity\Debug\DumpOptions`
 
 Shows or hides the HTML debug panel. Takes effect when debug is enabled.
 
@@ -202,14 +202,14 @@ Shows or hides the HTML debug panel. Takes effect when debug is enabled.
 
 **Return value**
 
-- Type: `self`
+- Type: [DumpOptions](Clarity_Debug_DumpOptions.md)
 
 
 ---
 
 ### haltWithException() · <small>[🗎](../../src/Debug/DumpOptions.php#L146)</small>
 
-`public function haltWithException(bool $haltWithException = true): self`
+`public function haltWithException(bool $haltWithException = true): Clarity\Debug\DumpOptions`
 
 dd() only. When true, dd() throws a [`DumpHaltException`](Clarity_Debug_DumpHaltException.md) with the
 rendered dump instead of calling exit(1). Use it in hosts that keep the
@@ -225,7 +225,7 @@ SAPI, including the CLI.
 
 **Return value**
 
-- Type: `self`
+- Type: [DumpOptions](Clarity_Debug_DumpOptions.md)
 
 
 ---

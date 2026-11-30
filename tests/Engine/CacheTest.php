@@ -771,7 +771,7 @@ class CacheTest extends BaseTestCase
      * A compiled file from the pre-pointer layout is dead weight, and prune() must
      * collect it.
      *
-     * Before this layout a template was ONE file at `<md5(name)>.php` that declared
+     * Before this layout a template was ONE file at `<hash(name)>.php` that declared
      * its class and returned the name. Every existing deployment has these. Nothing
      * in the new code looks at that path, so without an explicit rule they would be
      * leaked forever — invisible to both the body rule (wrong shape) and the

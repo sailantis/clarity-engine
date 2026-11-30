@@ -104,7 +104,7 @@ rather than catching a mistake.
 
 ### restricted() · <small>[🗎](../../src/Engine/Policy.php#L157)</small>
 
-`public static function restricted(): self`
+`public static function restricted(): Clarity\Engine\Policy`
 
 The default: no template reaches PHP.  Identical to the engine's
 historical sandbox mode, and what a bare `new ClarityEngine()` uses.
@@ -117,14 +117,14 @@ off would achieve nothing (see below).
 
 **Return value**
 
-- Type: `self`
+- Type: [Policy](Clarity_Engine_Policy.md)
 
 
 ---
 
 ### unrestricted() · <small>[🗎](../../src/Engine/Policy.php#L182)</small>
 
-`public static function unrestricted(): self`
+`public static function unrestricted(): Clarity\Engine\Policy`
 
 Everything on, no allowlist: templates have the full power of PHP.
 
@@ -135,14 +135,14 @@ can choose.
 
 **Return value**
 
-- Type: `self`
+- Type: [Policy](Clarity_Engine_Policy.md)
 
 
 ---
 
 ### trusted() · <small>[🗎](../../src/Engine/Policy.php#L215)</small>
 
-`public static function trusted(): self`
+`public static function trusted(): Clarity\Engine\Policy`
 
 Trusted templates have access to most of the engine's rules, but not everything.
 
@@ -161,14 +161,14 @@ withholds; a trusted template is simply held to the types it declares.
 
 **Return value**
 
-- Type: `self`
+- Type: [Policy](Clarity_Engine_Policy.md)
 
 
 ---
 
 ### default() · <small>[🗎](../../src/Engine/Policy.php#L243)</small>
 
-`public static function default(): self`
+`public static function default(): Clarity\Engine\Policy`
 
 Start from the engine's default (`restricted()`) and change what you
 mean to change.  Nothing here is a blank slate: this is the sandboxed
@@ -182,14 +182,14 @@ Policy::default()
 
 **Return value**
 
-- Type: `self`
+- Type: [Policy](Clarity_Engine_Policy.md)
 
 
 ---
 
 ### fromArray() · <small>[🗎](../../src/Engine/Policy.php#L270)</small>
 
-`public static function fromArray(array $data): self`
+`public static function fromArray(array $data): Clarity\Engine\Policy`
 
 Build a policy from a plain array — the form a config file can express.
 
@@ -214,7 +214,7 @@ that silently drops a rule is worse than one that refuses to load.
 
 **Return value**
 
-- Type: `self`
+- Type: [Policy](Clarity_Engine_Policy.md)
 
 
 ---
@@ -262,7 +262,7 @@ The array form of this policy.  Round-trips through `fromArray()`.
 
 ### allowRule() · <small>[🗎](../../src/Engine/Policy.php#L362)</small>
 
-`public function allowRule(string ...$rules): self`
+`public function allowRule(string ...$rules): Clarity\Engine\Policy`
 
 Turn rules on.  Accepts more than one so a grant reads as a list.
 
@@ -274,14 +274,14 @@ Turn rules on.  Accepts more than one so a grant reads as a list.
 
 **Return value**
 
-- Type: `self`
+- Type: [Policy](Clarity_Engine_Policy.md)
 
 
 ---
 
 ### denyRule() · <small>[🗎](../../src/Engine/Policy.php#L377)</small>
 
-`public function denyRule(string ...$rules): self`
+`public function denyRule(string ...$rules): Clarity\Engine\Policy`
 
 Turn rules off.  Accepts more than one so a denial reads as a list.
 
@@ -293,14 +293,14 @@ Turn rules off.  Accepts more than one so a denial reads as a list.
 
 **Return value**
 
-- Type: `self`
+- Type: [Policy](Clarity_Engine_Policy.md)
 
 
 ---
 
 ### allowFunctions() · <small>[🗎](../../src/Engine/Policy.php#L406)</small>
 
-`public function allowFunctions(string ...$names): self`
+`public function allowFunctions(string ...$names): Clarity\Engine\Policy`
 
 Permit PHP functions to be called by their own name, without registering
 them.  A non-empty list becomes the complete set that may be called.
@@ -324,14 +324,14 @@ that is allowed and not registered calls the PHP function of that name.
 
 **Return value**
 
-- Type: `self`
+- Type: [Policy](Clarity_Engine_Policy.md)
 
 
 ---
 
 ### allowFilters() · <small>[🗎](../../src/Engine/Policy.php#L425)</small>
 
-`public function allowFilters(string ...$names): self`
+`public function allowFilters(string ...$names): Clarity\Engine\Policy`
 
 Permit names after `|>`.  A non-empty list becomes the complete set.
 
@@ -346,7 +346,7 @@ list is about the PHP-function fallback.
 
 **Return value**
 
-- Type: `self`
+- Type: [Policy](Clarity_Engine_Policy.md)
 
 
 ---
@@ -446,7 +446,7 @@ Whether a name may be used as a `|>` filter step under this policy.
 
 ### denyFunctions() · <small>[🗎](../../src/Engine/Policy.php#L489)</small>
 
-`public function denyFunctions(string ...$names): self`
+`public function denyFunctions(string ...$names): Clarity\Engine\Policy`
 
 Deny PHP function calls resolved from template expressions.
 
@@ -461,7 +461,7 @@ deny list. Denial takes precedence over the function allowlist.
 
 **Return value**
 
-- Type: `self`
+- Type: [Policy](Clarity_Engine_Policy.md)
 
 
 ---

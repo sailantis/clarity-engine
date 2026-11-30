@@ -39,7 +39,7 @@ points at an owner that never declared the tag.
 
 ### opens() · <small>[🗎](../../src/Engine/Directive.php#L73)</small>
 
-`public static function opens(string $closer, string ...$branches): self`
+`public static function opens(string $closer, string ...$branches): Clarity\Engine\Directive`
 
 The tag OPENS a construct and names its parts.
 
@@ -61,14 +61,14 @@ Directive::opens('endcache', 'cache_else');
 
 **Return value**
 
-- Type: `self`
+- Type: [Directive](Clarity_Engine_Directive.md)
 
 
 ---
 
 ### branches() · <small>[🗎](../../src/Engine/Directive.php#L82)</small>
 
-`public static function branches(string $owner): self`
+`public static function branches(string $owner): Clarity\Engine\Directive`
 
 The tag IS a branch segment of `$owner`, like `{% else %}` (ends the
 current body, starts the next; the construct stays open).
@@ -81,14 +81,14 @@ current body, starts the next; the construct stays open).
 
 **Return value**
 
-- Type: `self`
+- Type: [Directive](Clarity_Engine_Directive.md)
 
 
 ---
 
 ### closes() · <small>[🗎](../../src/Engine/Directive.php#L90)</small>
 
-`public static function closes(string $owner): self`
+`public static function closes(string $owner): Clarity\Engine\Directive`
 
 The tag ENDS `$owner`.
 
@@ -100,14 +100,14 @@ The tag ENDS `$owner`.
 
 **Return value**
 
-- Type: `self`
+- Type: [Directive](Clarity_Engine_Directive.md)
 
 
 ---
 
 ### inside() · <small>[🗎](../../src/Engine/Directive.php#L99)</small>
 
-`public static function inside(string $owner): self`
+`public static function inside(string $owner): Clarity\Engine\Directive`
 
 The tag may appear ONLY directly inside `$owner`, and is otherwise an
 ordinary leaf: it opens/closes nothing and carries no cardinality.
@@ -120,7 +120,7 @@ ordinary leaf: it opens/closes nothing and carries no cardinality.
 
 **Return value**
 
-- Type: `self`
+- Type: [Directive](Clarity_Engine_Directive.md)
 
 
 ---

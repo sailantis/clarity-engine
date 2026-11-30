@@ -31,6 +31,7 @@
 - [CompiledTemplate](Clarity_Engine_CompiledTemplate.md) `Clarity\Engine\CompiledTemplate`
 - [Compiler](Clarity_Engine_Compiler.md) `Clarity\Engine\Compiler`
 - [Directive](Clarity_Engine_Directive.md) `Clarity\Engine\Directive`
+- [PointerCache](Clarity_Engine_PointerCache.md) `Clarity\Engine\PointerCache`
 - [Policy](Clarity_Engine_Policy.md) `Clarity\Engine\Policy`
 - [Registry](Clarity_Engine_Registry.md) `Clarity\Engine\Registry`
 - [SourceMap](Clarity_Engine_SourceMap.md) `Clarity\Engine\SourceMap`

@@ -142,7 +142,7 @@ This constructor accepts a single configuration array. Common keys:
 
 ### create() · <small>[🗎](../../src/ClarityEngine.php#L190)</small>
 
-`public static function create(array $config = []): self`
+`public static function create(array $config = []): Clarity\ClarityEngine`
 
 **Parameters**
 
@@ -152,7 +152,7 @@ This constructor accepts a single configuration array. Common keys:
 
 **Return value**
 
-- Type: `self`
+- Type: [ClarityEngine](Clarity_ClarityEngine.md)
 
 
 ---
@@ -908,7 +908,39 @@ Set the directory where compiled templates should be cached.
 
 ---
 
-### getCachePath() · <small>[🗎](../../src/ClarityEngineTrait.php#L659)</small>
+### usePointerCache() · <small>[🗎](../../src/ClarityEngineTrait.php#L660)</small>
+
+`public function usePointerCache(bool $enabled = true): static`
+
+Install an APCu based pointer cache layer.
+
+**Parameters**
+
+| Name | Type | Default | Description |
+|---|---|---|---|
+| `$enabled` | bool | `true` | Whether to enable the pointer cache. |
+
+**Return value**
+
+- Type: `static`
+
+
+---
+
+### hasPointerCache() · <small>[🗎](../../src/ClarityEngineTrait.php#L667)</small>
+
+`public function hasPointerCache(): bool`
+
+Whether a pointer layer is installed AND able to store anything.
+
+**Return value**
+
+- Type: `bool`
+
+
+---
+
+### getCachePath() · <small>[🗎](../../src/ClarityEngineTrait.php#L677)</small>
 
 `public function getCachePath(): string`
 
@@ -922,7 +954,7 @@ Get the currently configured cache directory.
 
 ---
 
-### setRevalidateFreq() · <small>[🗎](../../src/ClarityEngineTrait.php#L681)</small>
+### setRevalidateFreq() · <small>[🗎](../../src/ClarityEngineTrait.php#L699)</small>
 
 `public function setRevalidateFreq(int $seconds): static`
 
@@ -952,7 +984,7 @@ Applies per process. `clearCache()` and `invalidate()` take effect immediately.
 
 ---
 
-### getRevalidateFreq() · <small>[🗎](../../src/ClarityEngineTrait.php#L692)</small>
+### getRevalidateFreq() · <small>[🗎](../../src/ClarityEngineTrait.php#L710)</small>
 
 `public function getRevalidateFreq(): int`
 
@@ -966,7 +998,7 @@ How long a freshness verdict is reused for, in seconds.
 
 ---
 
-### flushCache() · <small>[🗎](../../src/ClarityEngineTrait.php#L702)</small>
+### flushCache() · <small>[🗎](../../src/ClarityEngineTrait.php#L720)</small>
 
 `public function flushCache(): static`
 
@@ -979,7 +1011,31 @@ Flush all cached compiled templates.
 
 ---
 
-### render() · <small>[🗎](../../src/ClarityEngineTrait.php#L753)</small>
+### pruneCache() · <small>[🗎](../../src/ClarityEngineTrait.php#L737)</small>
+
+`public function pruneCache(int $olderThanSeconds = 0): array`
+
+Delete compiled bodies that no pointer references any more.
+
+Bodies are content-addressed, so a changed template leaves its previous
+version on disk under a digest nothing points at. Those files are inert;
+this removes them. Intended for a maintenance task rather than the request
+path, because a worker may hold a pointer it read a moment ago.
+
+**Parameters**
+
+| Name | Type | Default | Description |
+|---|---|---|---|
+| `$olderThanSeconds` | int | `0` | Only remove bodies untouched for this long. 0 = any age. |
+
+**Return value**
+
+- Type: `array`
+
+
+---
+
+### render() · <small>[🗎](../../src/ClarityEngineTrait.php#L787)</small>
 
 `public function render(string $view, array $vars = []): string`
 
@@ -1040,7 +1096,7 @@ $html = $engine->render('admin::dashboard', $data);
 
 ---
 
-### renderPartial() · <small>[🗎](../../src/ClarityEngineTrait.php#L775)</small>
+### renderPartial() · <small>[🗎](../../src/ClarityEngineTrait.php#L809)</small>
 
 `public function renderPartial(string $view, array $vars = []): string`
 
@@ -1061,7 +1117,7 @@ Render a partial view (without applying a layout) and return the output.
 
 ---
 
-### renderLayout() · <small>[🗎](../../src/ClarityEngineTrait.php#L801)</small>
+### renderLayout() · <small>[🗎](../../src/ClarityEngineTrait.php#L835)</small>
 
 `public function renderLayout(string $layout, string $content, array $vars = []): string`
 

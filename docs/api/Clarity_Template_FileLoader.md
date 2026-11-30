@@ -149,7 +149,7 @@ a filemtime() call for file-based loaders. The source is fetched lazily through
 
 ---
 
-### resolveName() · <small>[🗎](../../src/Template/FileLoader.php#L154)</small>
+### resolveName() · <small>[🗎](../../src/Template/FileLoader.php#L160)</small>
 
 `public function resolveName(string $name): string`
 
@@ -175,7 +175,7 @@ one produced by a `..` reference), or contains a control character.
 
 ---
 
-### getSubLoaders() · <small>[🗎](../../src/Template/FileLoader.php#L229)</small>
+### getSubLoaders() · <small>[🗎](../../src/Template/FileLoader.php#L235)</small>
 
 `public function getSubLoaders(): array`
 

@@ -722,7 +722,7 @@ class Cache
      *  1. **Superseded bodies** — `<hash>-<digest>.php` that no pointer names.
      *     Content addressing makes every recompile that changed something write a
      *     new file, so these accumulate.
-     *  2. **Files from the previous layout** — `<md5(name)>.php`, which declared
+     *  2. **Files from the previous layout** — `<hash(name)>.php`, which declared
      *     their class and returned its name. Every deployment predating pointers
      *     has these. Nothing in the new code looks at that path and no other rule
      *     here matches its shape, so without an explicit case they leak forever.
@@ -780,7 +780,7 @@ class Cache
         }
 
         // COMPILED FILES FROM THE PREVIOUS LAYOUT. Before pointers existed, a
-        // template was one file at `<md5(name)>.php` that declared its class and
+        // template was one file at `<hash(name)>.php` that declared its class and
         // returned the name. Every existing deployment has these, and the new code
         // never looks at that path (it looks for `<hash>.ptr` and
         // `<hash>-<digest>.php`), so they are dead weight that no other rule here
