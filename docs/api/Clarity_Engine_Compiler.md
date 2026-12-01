@@ -2,71 +2,23 @@
 
 **Full name:** [Clarity\Engine\Compiler](../../src/Engine/Compiler.php)
 
-Compiles a single Clarity template source file into a PHP class.
+Compile Clarity template sources into PHP classes.
 
-Architecture
-------------
-This class holds the public API, the constants and the per-compilation state;
-the behaviour is composed from the traits in `Clarity\Engine\Compiler\`
-(inheritance, control flow, macros, raw-PHP tags, source map, code builder,
-…).  See CONTRIBUTING.md for the trait map.
+Traits in `Clarity\Engine\Compiler\` implement the compiler stages. The
+pipeline resolves inheritance and includes, tokenizes the source, generates
+PHP, then adds the class metadata and source map.
 
-The compilation pipeline
-------------------------
-1. Dependency resolution ({% extends %}, {% include %})
-   - extends/block is resolved statically: the parent layout is merged with
-     child block overrides before any code is generated.
-   - include embeds the included file's compiled render body inline.
-2. Segmentation via Tokenizer
-3. Code generation: each segment is turned into PHP
-4. Class wrapping + source-map and dependency metadata
+Each template becomes one class with its render method and freshness/error
+mapping metadata. Engine-bound PHP variables use the `__c_` prefix to avoid
+collisions with template variables. Source maps use the packed
+[`SourceMap`](Clarity_Engine_SourceMap.md) format to keep generated code compact.
 
-Output format
--------------
-Each compiled template becomes exactly one PHP class:
+Metadata uses line comments to avoid retaining docblocks in OPcache; the
+constructor and render method retain theirs.
 
-  class __Clarity_<slug>_<hash> {
-      public static array $dependencies = ['name' => revision, ...];
-      public static string $sourceMap   = 'lineDelta,fileIdx,tplDelta;...';
-      // ... plus $sourceFiles, $sourcePaths, $debugCompiled, $policyDigest,
-      // $compilerVersion and $renderBodyLine
-      public function __construct(private array $functions, private array $services) }
-      public function render(array $__c_va): string { ... }
-  }
-
-Every PHP variable the engine binds into the render frame carries the `__c_`
-prefix ("c" for Clarity).  The prefix IS the reservation rule: an engine
-internal is covered by choosing to spell it `__c_…`, so a newly added
-internal cannot silently collide with a template variable whose author never
-heard of it.  See Compiler::INTERNAL_PREFIX.
-
-$dependencies and $sourceMap are read via reflection for cache invalidation
-and error mapping — no file I/O needed on warm paths (OPcache serves them).
-
-The source map is stored in the packed form of [`SourceMap`](Clarity_Engine_SourceMap.md). Nested
-var_export() arrays would cost more than the render body they annotate.
-
-The emitted metadata properties are annotated with `//` line comments, not
-docblocks. OPcache keeps docblocks when `opcache.save_comments` is on, so
-each cached template would hold them in shared memory, while line comments
-are dropped at compile time. The constructor and render() are the exception
-and keep their docblocks. The metadata is read by reflection, so its
-annotation form does not affect behaviour.
-
-Buffer safety
--------------
-render() opens one output buffer and must restore the buffer level it found.
-A bare `ob_end_clean()` in the catch block removes only the innermost buffer.
-A template that opened its own buffer (for example, a custom directive
-calling `ob_start()`) and then threw would leave that buffer, and its partial
-output, above the caller's. The catch therefore drains buffers in a loop down
-to the level recorded just after `ob_start()`. This releases clarity's buffer
-and any buffers the template stacked on it, and never reaches the caller's.
-
-There is deliberately no finally block. On the success path `ob_get_clean()`
-has already closed clarity's buffer, so a finally block would have nothing to
-unwind. An unconditional unwind in a finally block would also discard the
-caller's buffer if a template closed clarity's buffer illegally.
+Rendering owns an output buffer. On failure, nested buffers are drained back
+to the level it opened without closing caller buffers. No `finally` block is
+used because success closes the buffer, and a template may close it early.
 
 ## Public Constants
 
@@ -75,7 +27,7 @@ caller's buffer if a template closed clarity's buffer illegally.
 
 ## Public methods
 
-### __construct() · <small>[🗎](../../src/Engine/Compiler.php#L306)</small>
+### __construct() · <small>[🗎](../../src/Engine/Compiler.php#L200)</small>
 
 `public function __construct(): mixed`
 
@@ -86,7 +38,7 @@ caller's buffer if a template closed clarity's buffer illegally.
 
 ---
 
-### default() · <small>[🗎](../../src/Engine/Compiler.php#L311)</small>
+### default() · <small>[🗎](../../src/Engine/Compiler.php#L205)</small>
 
 `public static function default(): static`
 
@@ -97,7 +49,7 @@ caller's buffer if a template closed clarity's buffer illegally.
 
 ---
 
-### setRegistry() · <small>[🗎](../../src/Engine/Compiler.php#L323)</small>
+### setRegistry() · <small>[🗎](../../src/Engine/Compiler.php#L217)</small>
 
 `public function setRegistry(Clarity\Engine\Registry $registry): static`
 
@@ -114,7 +66,7 @@ caller's buffer if a template closed clarity's buffer illegally.
 
 ---
 
-### setDebugMode() · <small>[🗎](../../src/Engine/Compiler.php#L330)</small>
+### setDebugMode() · <small>[🗎](../../src/Engine/Compiler.php#L224)</small>
 
 `public function setDebugMode(bool $debug): static`
 
@@ -131,14 +83,11 @@ caller's buffer if a template closed clarity's buffer illegally.
 
 ---
 
-### setPolicy() · <small>[🗎](../../src/Engine/Compiler.php#L355)</small>
+### setPolicy() · <small>[🗎](../../src/Engine/Compiler.php#L240)</small>
 
 `public function setPolicy(Clarity\Engine\Policy $policy): static`
 
-Set what compiled templates are allowed to reach.
-
-The tokenizer is given the same object rather than a copy of the flag, so a
-rule can never be granted in one half of the compiler and denied in the other.
+Set the policy shared by the compiler and tokenizer.
 
 **Parameters**
 

@@ -527,7 +527,7 @@ class AccessSyntaxTest extends BaseTestCase
     private function compiledBody(string $view): string
     {
         $cache = new \ReflectionProperty(TestEnvironment::engine(), 'cache');
-        $cache->setAccessible(true);
+        //$cache->setAccessible(true);
         $className = $cache->getValue(TestEnvironment::engine())->getLoadedClassName($view);
         $this->assertIsString($className, 'the template must be compiled and loaded');
 

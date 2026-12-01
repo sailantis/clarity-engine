@@ -44,16 +44,6 @@ class Compiler
     /**
      * Bump when compiler changes alter emitted PHP independently of policy.
      * Policy changes are tracked by the compiled class's policy digest.
-     *
-     * Past bumps:
-     * - 27: renamed constructor properties `__c_fn`/`__c_sv` to
-     *   `functions`/`services`.
-     * - 29: switched to arrow functions to preserve `$this` in generated snippets.
-     * - 31: added `(int) x` cast syntax.
-     * - 32: allowed casts without whitespace, such as `(int)x`.
-     * - 33: made `escape`, `esc` and `e` output markers to prevent double escaping.
-     * - 34: returned to one cache file per template; version 33 used a pointer
-     *   and a separate content-addressed body.
      */
     public const COMPILER_VERSION = 34;
 

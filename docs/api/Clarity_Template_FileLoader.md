@@ -33,11 +33,10 @@ is never called, so no template content is read.
 ## Public Constants
 
 - **DEFAULT_EXTENSION** = `'.clarity.html'`
-- **OUTSIDE_BASE_MESSAGE** = `'resolves outside the view path'`
 
 ## Public methods
 
-### __construct() · <small>[🗎](../../src/Template/FileLoader.php#L57)</small>
+### __construct() · <small>[🗎](../../src/Template/FileLoader.php#L51)</small>
 
 `public function __construct(string $basePath, string|null $extension = null): mixed`
 
@@ -55,7 +54,7 @@ is never called, so no template content is read.
 
 ---
 
-### setExtension() · <small>[🗎](../../src/Template/FileLoader.php#L77)</small>
+### setExtension() · <small>[🗎](../../src/Template/FileLoader.php#L71)</small>
 
 `public function setExtension(string $extension): static`
 
@@ -74,7 +73,7 @@ Set the view file extension for this instance.
 
 ---
 
-### getExtension() · <small>[🗎](../../src/Template/FileLoader.php#L93)</small>
+### getExtension() · <small>[🗎](../../src/Template/FileLoader.php#L87)</small>
 
 `public function getExtension(): string`
 
@@ -88,7 +87,7 @@ Get the effective file extension used when resolving templates.
 
 ---
 
-### setBasePath() · <small>[🗎](../../src/Template/FileLoader.php#L104)</small>
+### setBasePath() · <small>[🗎](../../src/Template/FileLoader.php#L98)</small>
 
 `public function setBasePath(string $path): static`
 
@@ -107,7 +106,7 @@ Set the base path for resolving relative template names.
 
 ---
 
-### getBasePath() · <small>[🗎](../../src/Template/FileLoader.php#L116)</small>
+### getBasePath() · <small>[🗎](../../src/Template/FileLoader.php#L110)</small>
 
 `public function getBasePath(): string`
 
@@ -121,7 +120,7 @@ Get the currently configured base path for template resolution.
 
 ---
 
-### load() · <small>[🗎](../../src/Template/FileLoader.php#L124)</small>
+### load() · <small>[🗎](../../src/Template/FileLoader.php#L118)</small>
 
 `public function load(string $name): Clarity\Template\TemplateSource|null`
 
@@ -149,7 +148,7 @@ a filemtime() call for file-based loaders. The source is fetched lazily through
 
 ---
 
-### resolveName() · <small>[🗎](../../src/Template/FileLoader.php#L160)</small>
+### resolveName() · <small>[🗎](../../src/Template/FileLoader.php#L154)</small>
 
 `public function resolveName(string $name): string`
 
@@ -175,7 +174,7 @@ one produced by a `..` reference), or contains a control character.
 
 ---
 
-### getSubLoaders() · <small>[🗎](../../src/Template/FileLoader.php#L235)</small>
+### getSubLoaders() · <small>[🗎](../../src/Template/FileLoader.php#L232)</small>
 
 `public function getSubLoaders(): array`
 

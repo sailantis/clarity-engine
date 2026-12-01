@@ -44,7 +44,7 @@ class DebugPanelTest extends TestCase
         $engine->setViewPath($viewDir)->setCachePath($cacheDir)->setExtension('clarity.html');
 
         if ($opts !== null) {
-            $engine->enableDebug($opts);
+            $engine->setDebugMode($opts);
         }
 
         return [$engine, $viewDir];
@@ -62,7 +62,7 @@ class DebugPanelTest extends TestCase
 
     public function testPanelAbsentInProductionMode(): void
     {
-        [$engine, $viewDir] = $this->createIsolatedEngine(); // no enableDebug()
+        [$engine, $viewDir] = $this->createIsolatedEngine(); // no setDebugMode()
 
         $view = $this->writeTpl($viewDir, 'panel_prod', '<p>hello</p>');
         $output = $engine->render($view);
@@ -171,12 +171,12 @@ class DebugPanelTest extends TestCase
         $this->assertNotNull($engine->getDebugPanel());
     }
 
-    public function testDisableDebugRemovesPanel(): void
+    public function testTurningDebugOffRemovesPanel(): void
     {
         [$engine] = $this->createIsolatedEngine(new DumpOptions(showPanel: true));
         $this->assertNotNull($engine->getDebugPanel());
 
-        $engine->disableDebug();
+        $engine->setDebugMode(false);
         $this->assertNull($engine->getDebugPanel());
     }
 }

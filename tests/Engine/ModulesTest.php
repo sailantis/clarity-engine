@@ -173,12 +173,12 @@ class ModulesTest extends BaseTestCase
         self::tpl('mod_debug_if', '{% debug_if count > 3 %}DEBUG{% enddebug_if %}normal');
 
         // Debug off: the guard is false, so only the trailing literal renders.
-        $engine->disableDebug();
+        $engine->setDebugMode(false);
         $this->assertSame('normal', $engine->renderPartial('mod_debug_if', ['count' => 9]));
 
         // Debug on: the guard is true. PHPUnit turns undefined-variable warnings
         // into failures, so a `$__debug`-style reference would fail right here.
-        $engine->enableDebug();
+        $engine->setDebugMode(true);
         $this->assertSame('DEBUGnormal', $engine->renderPartial('mod_debug_if', ['count' => 9]));
 
         // Falsy expression stays falsy in debug mode.

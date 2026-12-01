@@ -61,7 +61,7 @@ class RegistryConsistencyTest extends BaseTestCase
         $engine->addModule(new \Clarity\Localization\IntlFormatModule());
 
         $prop = new \ReflectionProperty($engine, 'registry');
-        $prop->setAccessible(true);
+        //$prop->setAccessible(true);
 
         return $prop->getValue($engine);
     }
@@ -74,7 +74,7 @@ class RegistryConsistencyTest extends BaseTestCase
     private function readPrivate(Registry $registry, string $property): array
     {
         $prop = new \ReflectionProperty($registry, $property);
-        $prop->setAccessible(true);
+        //$prop->setAccessible(true);
 
         return $prop->getValue($registry);
     }

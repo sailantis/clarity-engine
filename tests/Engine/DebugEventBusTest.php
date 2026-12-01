@@ -47,7 +47,7 @@ class DebugEventBusTest extends TestCase
         $engine->setViewPath($viewDir)->setCachePath($cacheDir)->setExtension('clarity.html');
 
         if ($opts !== null) {
-            $engine->enableDebug($opts);
+            $engine->setDebugMode($opts);
         }
 
         return [$engine, $viewDir];
@@ -63,27 +63,27 @@ class DebugEventBusTest extends TestCase
     // getDebugBus()
     // =========================================================================
 
-    public function testGetDebugBusReturnsNullBeforeEnableDebug(): void
+    public function testGetDebugBusReturnsNullWhenDebugIsOff(): void
     {
         [$engine] = $this->createIsolatedEngine();
 
         $this->assertNull(
             $engine->getDebugBus(),
-            'getDebugBus() must return null when enableDebug() was not called'
+            'getDebugBus() must return null before debug mode is enabled'
         );
     }
 
-    public function testGetDebugBusReturnsInstanceAfterEnableDebug(): void
+    public function testGetDebugBusReturnsInstanceAfterDebugModeIsEnabled(): void
     {
         [$engine] = $this->createIsolatedEngine(new DumpOptions());
 
         $this->assertInstanceOf(DebugEventBus::class, $engine->getDebugBus());
     }
 
-    public function testGetDebugBusReturnsNullAfterDisableDebug(): void
+    public function testGetDebugBusReturnsNullAfterDebugIsDisabled(): void
     {
         [$engine] = $this->createIsolatedEngine(new DumpOptions());
-        $engine->disableDebug();
+        $engine->setDebugMode(false);
 
         $this->assertNull($engine->getDebugBus());
         $this->assertFalse($engine->isDebugMode());
@@ -239,7 +239,7 @@ class DebugEventBusTest extends TestCase
 
     public function testNoEventsEmittedInProductionMode(): void
     {
-        [$engine, $viewDir] = $this->createIsolatedEngine(); // no enableDebug()
+        [$engine, $viewDir] = $this->createIsolatedEngine(); // no setDebugMode()
 
         $view = $this->writeTpl($viewDir, 'ev_prod', 'hi');
         $engine->renderPartial($view, []);

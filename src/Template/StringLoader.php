@@ -27,7 +27,7 @@ final class StringLoader implements TemplateLoader
         string $code,
     ) {
         $this->code = $code;
-        $this->revision = hash('fnv1a64', $code);
+        $this->revision = hash('xxh3', $code);
     }
 
     /**
@@ -61,7 +61,7 @@ final class StringLoader implements TemplateLoader
     public function update(string $code): static
     {
         $this->code = $code;
-        $this->revision = hash('fnv1a64', $code);
+        $this->revision = hash('xxh3', $code);
         return $this;
     }
 }

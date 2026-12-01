@@ -41,7 +41,7 @@ final class ArrayLoader implements TemplateLoader
         }
         $code = $this->templates[$name];
         return new TemplateSource(
-            revision: hash('fnv1a64', $code),
+            revision: hash('xxh3', $code),
             codeLoader: static fn(): string => $code,
         );
     }

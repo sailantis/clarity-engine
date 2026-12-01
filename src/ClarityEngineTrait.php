@@ -69,8 +69,9 @@ trait ClarityEngineTrait
      * - the HTML debug panel, when `DumpOptions::showPanel()` is set.
      *
      * `true` enables debug with default options. Passing a {@see DumpOptions}
-     * enables it with those options. `false` and `null` both disable it, and
-     * `false` is equivalent to {@see disableDebug()}.
+     * enables it with those options. `false` and `null` both disable it, tearing
+     * down everything debug installed: the event bus, the panel, and the
+     * registry's dump/dd handlers.
      *
      * `dd()` is the one exception: it is never pruned, so the registry refuses
      * it while debug is off instead of dumping raw, unmasked values.
@@ -184,38 +185,6 @@ trait ClarityEngineTrait
     public function isSandboxed(): bool
     {
         return $this->getPolicy()->isSandboxed();
-    }
-
-    /**
-     * Enable full debug mode. Equivalent to {@see setDebugMode()}.
-     *
-     * ```php
-     * $engine->enableDebug();   // default options
-     * $engine->enableDebug(new DumpOptions(showPanel: true, maxDepth: 4));
-     * ```
-     *
-     * @deprecated Use {@see setDebugMode()}. Passing `true` or a {@see DumpOptions} enables debug the same way.
-     *             Kept as an alias so existing code keeps working.
-     *
-     * @param DumpOptions|null $opts Options for depth, masking, and the panel.
-     * @return $this
-     */
-    public function enableDebug(?DumpOptions $opts = null): static
-    {
-        return $this->setDebugMode($opts ?? true);
-    }
-
-    /**
-     * Disable debug mode and tear down everything it installed: the event bus,
-     * the panel, and the registry's dump/dd handlers.
-     *
-     * @deprecated Use {@see setDebugMode(false)} instead.
-     *
-     * @return $this
-     */
-    public function disableDebug(): static
-    {
-        return $this->setDebugMode(false);
     }
 
     /**

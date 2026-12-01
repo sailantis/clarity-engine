@@ -196,7 +196,7 @@ class NestedLambdaTest extends BaseTestCase
         // The lambda-frame stack lives on the tokenizer facade itself, as the
         // private `lambdaFrames` property (shared by the behaviour traits).
         $frames = new \ReflectionProperty($tokenizer, 'lambdaFrames');
-        $frames->setAccessible(true);
+        //$frames->setAccessible(true);
 
         $this->assertSame(
             [],

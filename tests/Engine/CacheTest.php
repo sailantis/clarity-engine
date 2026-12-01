@@ -485,7 +485,7 @@ class CacheTest extends BaseTestCase
 
         // Age the recorded check past the window; the edit must now be visible.
         $prop = new \ReflectionProperty($cache, 'freshCheckedAt');
-        $prop->setAccessible(true);
+        //$prop->setAccessible(true);
         $state = $prop->getValue($cache);
         $state['reval'] = [microtime(true) - 120, true];
         $prop->setValue($cache, $state);
@@ -527,7 +527,7 @@ class CacheTest extends BaseTestCase
         $revision = static fn(string $n) => $engine->getLoader()->load($n)?->revision;
 
         $ref = new \ReflectionProperty($engine, 'cache');
-        $ref->setAccessible(true);
+        //$ref->setAccessible(true);
         $cache = $ref->getValue($engine);
         $cache->setRevalidateFreq(3600);
 
@@ -552,7 +552,7 @@ class CacheTest extends BaseTestCase
     private function loadedClassFor(ClarityEngine $engine, string $template): string
     {
         $ref = new \ReflectionProperty($engine, 'cache');
-        $ref->setAccessible(true);
+        //$ref->setAccessible(true);
         $cache = $ref->getValue($engine);
 
         $className = $cache->getLoadedClassName($template);

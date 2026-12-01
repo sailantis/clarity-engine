@@ -37,12 +37,6 @@ final class FileLoader implements TemplateLoader
 {
     public const DEFAULT_EXTENSION = '.clarity.html';
 
-    /**
-     * Shared message fragment for names that would resolve outside the base path,
-     * used by both the absolute-path and parent-reference errors.
-     */
-    public const OUTSIDE_BASE_MESSAGE = 'resolves outside the view path';
-
     private string $basePath;
 
     private string $extension;
@@ -175,58 +169,61 @@ final class FileLoader implements TemplateLoader
      * and `admin\user` are equivalent. Each segment is checked, so unexpected forms are
      * rejected rather than passed through.
      *
-     * A `..` produces empty segments and fails the empty-segment check. The error
-     * message names the parent reference in that case.
+     * A `..` produces empty segments and fails the empty-segment check. The error message names the parent reference in that case.
      *
-     * @throws ClarityException When the name is absolute, has an empty segment, or contains a control character.
+     * @throws ClarityException When the name is absolute, has an empty segment, or contains a control character (C0 range or DEL).
      */
     private static function normalizeTemplateName(string $name): string
     {
         // A leading `/` or `\`, or a drive prefix (`C:`), denotes an absolute
-        // location. The drive prefix is refused even without a following separator,
-        // so `C:foo` is rejected too.
-        $isAbsolute = ($name !== '' && ($name[0] === '/' || $name[0] === '\\'))
-            || (\strlen($name) >= 2 && \ctype_alpha($name[0]) && $name[1] === ':');
+        // location. The drive prefix is refused even without a following
+        // separator, so `C:foo` is rejected too.
+        $isAbsolute = $name !== ''
+            && ($name[0] === '/'
+                || $name[0] === '\\'
+                || (($name[1] ?? '') === ':' && \ctype_alpha($name[0])));
 
         if ($isAbsolute) {
-            throw new ClarityException(\sprintf(
-                "Template name '%s' is not valid: an absolute name %s. "
-                    . 'A template is addressed from the view path downward; to read another tree, '
-                    . 'register it as a namespace with addNamespace().',
-                $name,
-                self::OUTSIDE_BASE_MESSAGE
-            ));
+            throw self::invalidTemplateName($name, 
+                'an absolute name resolves outside the view path. A template is addressed from the view path downward; '
+                    . 'to read another tree, register it as a namespace with addNamespace().'
+            );
         }
 
-        $segments  = \explode('/', \strtr($name, './\\', '///'));
-        $hasParent = \str_contains($name, '..');
+        // All three separators are equivalent, and the result is *already* the
+        // normalized path — it is only inspected further, never rebuilt.
+        $path = \strtr($name, './\\', '///');
 
-        foreach ($segments as $segment) {
-            if ($segment === '') {
-                throw new ClarityException($hasParent
-                    ? \sprintf(
-                        "Template name '%s' is not valid: a '..' segment %s by addressing "
-                            . 'a parent directory. To read another tree, register it as a namespace '
-                            . 'with addNamespace().',
-                        $name,
-                        self::OUTSIDE_BASE_MESSAGE
-                    )
-                    : \sprintf(
-                        "Template name '%s' is not valid: it has an empty path segment "
-                            . '(check for a leading or doubled separator).',
-                        $name
-                    ));
-            }
-
-            if (\preg_match('/[\x00-\x1F]/', $segment) === 1) {
-                throw new ClarityException(\sprintf(
-                    "Template name '%s' contains a control character.",
-                    $name
-                ));
-            }
+        // One scan instead of one per segment. `\x7F` (DEL) is as unsafe in a
+        // path as the C0 range; `!== 0` also covers a `preg_match()` error.
+        if (\preg_match('/[\x00-\x1F\x7F]/', $path) !== 0) {
+            throw self::invalidTemplateName($name, 'it contains a control character.');
         }
 
-        return \implode('/', $segments);
+        // A `..` collapses into empty segments, so this covers parent references
+        // too; only the message names the actual cause.
+        if (
+            $path === ''
+                || $path[0] === '/'
+                || \str_ends_with($path, '/')
+                || \str_contains($path, '//')
+        ) {
+            throw self::invalidTemplateName($name, \str_contains($name, '..')
+                ? "a '..' segment resolves outside the view path by addressing a parent directory. "
+                    . 'To read another tree, register it as a namespace with addNamespace().'
+                : 'it has an empty path segment (check for a leading or doubled separator).'
+            );
+        }
+
+        return $path;
+    }
+
+    /**
+     * Uniform framing for every rejection in normalizeTemplateName().
+     */
+    private static function invalidTemplateName(string $name, string $reason): ClarityException
+    {
+        return new ClarityException(\sprintf("Template name '%s' is not valid: %s", $name, $reason));
     }
 
     /**

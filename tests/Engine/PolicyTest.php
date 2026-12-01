@@ -528,7 +528,7 @@ class PolicyTest extends BaseTestCase
     private static function loadedClassName(TestClarityEngine $engine, string $view): string
     {
         $prop = new \ReflectionProperty($engine, 'cache');
-        $prop->setAccessible(true);
+        //$prop->setAccessible(true);
 
         /** @var \Clarity\Engine\Cache $cache */
         $cache = $prop->getValue($engine);

@@ -4,33 +4,22 @@
 
 Cache for compiled Clarity template classes.
 
-ONE FILE PER TEMPLATE, at `<bucket>/<hash>.php`, where the hash is a digest
-of the template name (`templateHash()`). The file is a plain compiled
-class: it declares the render body and, as static properties, everything
-needed to decide whether it is still current — the compiler version, the
-policy digest, the debug flag and the dependency revisions.
+Each template has one compiled PHP file at `<bucket>/<hash>.php`, where the
+hash is derived from its name (`templateHash()`). The class stores its
+compiler version, policy digest, debug flag, and dependency revisions.
 
-Keeping that metadata IN the class rather than beside it is what keeps this
-cache small. A separate pointer record would duplicate state the class
-already carries, and every duplicate needs its own read, its own write and
-its own invalidation rule — three chances to disagree.
-
-Recompiling an unchanged template does not rewrite the file: the bytes are
-compared first, so the op_array shared by every worker is never discarded.
-That is the whole of the OPcache optimisation, and it costs one comparison on
-the COMPILE path with nothing added to the render path.
+Identical output is not rewritten, preserving the shared OPcache entry. The
+comparison runs during compilation and adds no work to rendering.
 
 ## Public methods
 
-### templateHash() · <small>[🗎](../../src/Engine/Cache.php#L32)</small>
+### templateHash() · <small>[🗎](../../src/Engine/Cache.php#L21)</small>
 
 `public static function templateHash(string $templateName): string`
 
 Return the 32-character `xxh128` digest used in cache paths.
 
-A stable hash keeps the directory layout predictable for a given template
-name. It is intended for cache naming, not adversarial collision
-resistance.
+This stable hash is for cache naming, not collision resistance.
 
 **Parameters**
 
@@ -45,7 +34,7 @@ resistance.
 
 ---
 
-### __construct() · <small>[🗎](../../src/Engine/Cache.php#L90)</small>
+### __construct() · <small>[🗎](../../src/Engine/Cache.php#L65)</small>
 
 `public function __construct(string $path = ''): mixed`
 
@@ -62,17 +51,11 @@ resistance.
 
 ---
 
-### setPath() · <small>[🗎](../../src/Engine/Cache.php#L106)</small>
+### setPath() · <small>[🗎](../../src/Engine/Cache.php#L75)</small>
 
 `public function setPath(string $path): static`
 
-Change the cache directory at runtime.
-
-Clearing the in-process registries is not optional: they memoise "what is
-live for this template name", and a different directory is a different
-world — the file there can hold a different class built from different
-source. Leaving them populated made a newly registered directive appear to
-be "already compiled", so the template was served from the old body.
+Change the cache directory and clear per-template in-process state.
 
 **Parameters**
 
@@ -87,7 +70,7 @@ be "already compiled", so the template was served from the old body.
 
 ---
 
-### getPath() · <small>[🗎](../../src/Engine/Cache.php#L116)</small>
+### getPath() · <small>[🗎](../../src/Engine/Cache.php#L85)</small>
 
 `public function getPath(): string`
 
@@ -98,14 +81,13 @@ be "already compiled", so the template was served from the old body.
 
 ---
 
-### setRevalidateFreq() · <small>[🗎](../../src/Engine/Cache.php#L129)</small>
+### setRevalidateFreq() · <small>[🗎](../../src/Engine/Cache.php#L97)</small>
 
 `public function setRevalidateFreq(int $seconds): static`
 
-Set how many seconds a freshness verdict may be reused for.
+Set how many seconds a fresh verdict may be reused.
 
-See `$revalidateFreq`. 0 — the default — restores a per-render
-filesystem check; a positive value bounds staleness by that many seconds.
+A value of 0 checks the filesystem on every render.
 
 **Parameters**
 
@@ -120,11 +102,11 @@ filesystem check; a positive value bounds staleness by that many seconds.
 
 ---
 
-### getRevalidateFreq() · <small>[🗎](../../src/Engine/Cache.php#L139)</small>
+### getRevalidateFreq() · <small>[🗎](../../src/Engine/Cache.php#L107)</small>
 
 `public function getRevalidateFreq(): int`
 
-How many seconds a freshness verdict is reused for.
+Number of seconds a fresh verdict is reused for.
 
 **Return value**
 
@@ -133,34 +115,21 @@ How many seconds a freshness verdict is reused for.
 
 ---
 
-### isFresh() · <small>[🗎](../../src/Engine/Cache.php#L170)</small>
+### isFresh() · <small>[🗎](../../src/Engine/Cache.php#L123)</small>
 
 `public function isFresh(string $templateName, callable $revisionFor): bool`
 
-Check whether a valid (non-stale) compiled file exists for the given
-logical template name.
+Check whether a compiled template exists, uses the current compiler version,
+and has unchanged dependency revisions.
 
-Freshness rules
----------------
-1. A compiled class for this template name is known (either loaded in
-   this process already, or loadable from the cache file).
-2. The class was produced by the current compiler version. A change in
-   Compiler::COMPILER_VERSION is a change in emitted semantics (e.g. the
-   two-variable for loop binding (key, value) instead of (value, key)), so
-   the template source may be unchanged while the compiled code is wrong.
-3. Every entry in the class's $dependencies still has the same revision
-   as recorded at compile time, as determined by calling $revisionFor.
-
-On warm paths the class is already in memory; its static properties are
-read directly. The only file access is the `is_file()` check before
-`load()`.
+A positive verdict is reused for `$revalidateFreq` seconds when enabled.
 
 **Parameters**
 
 | Name | Type | Default | Description |
 |---|---|---|---|
-| `$templateName` | string | - | Logical template name (e.g. 'home', 'layouts/base'). |
-| `$revisionFor` | callable | - | fn(string $name): int|string — returns the current<br>revision for a dependency name. The engine passes a<br>closure that calls the active TemplateLoader. |
+| `$templateName` | string | - | Logical template name. |
+| `$revisionFor` | callable | - | Returns the current revision for a dependency. |
 
 **Return value**
 
@@ -169,15 +138,11 @@ read directly. The only file access is the `is_file()` check before
 
 ---
 
-### load() · <small>[🗎](../../src/Engine/Cache.php#L229)</small>
+### load() · <small>[🗎](../../src/Engine/Cache.php#L178)</small>
 
 `public function load(string $templateName): string|null`
 
-Return the class name for a loaded (or loadable) compiled template.
-
-If the template was loaded in this process already, returns from the
-in-process registry with no I/O.  Otherwise requires the cache file (which
-is OPcache-eligible) and registers the returned class name.
+Return the class name for a loaded or loadable compiled template.
 
 **Parameters**
 
@@ -193,24 +158,15 @@ is OPcache-eligible) and registers the returned class name.
 
 ---
 
-### writeAndLoad() · <small>[🗎](../../src/Engine/Cache.php#L285)</small>
+### writeAndLoad() · <small>[🗎](../../src/Engine/Cache.php#L276)</small>
 
 `public function writeAndLoad(string $templateName, Clarity\Engine\CompiledTemplate $compiled): string`
 
-Write a compiled template to the cache, immediately require it, and
-return the class name.
+Write the compiled template to disk and return its class name.
 
-The file is written whenever it is missing, even if the class is already
-declared: the same template compiled into a different cache directory
-(two engines, a test harness, a rotated dir) must still have its body on
-disk, or error mapping points at a path that does not exist there.
-
-When the file exists with byte-identical content it is left completely
-alone — no write, no `opcache_invalidate()`. That is the case worth
-optimising: discarding a cached op_array is what adds it to
-`wasted_shared_memory`, and a recompile that changed nothing (a
-revalidateFreq miss, a dependency revision that did not alter the emitted
-source, a comment-only edit) is common.
+Write the file even if its class is already loaded, since another cache
+directory may need its own copy. Leave identical content untouched to
+preserve the OPcache entry.
 
 **Parameters**
 
@@ -227,18 +183,13 @@ source, a comment-only edit) is common.
 
 ---
 
-### cacheFilePath() · <small>[🗎](../../src/Engine/Cache.php#L394)</small>
+### cacheFilePath() · <small>[🗎](../../src/Engine/Cache.php#L370)</small>
 
 `public function cacheFilePath(string $templateName): string`
 
-Compute the cache file path for a given logical template name.
+Return the cache file path for a template.
 
-Files are stored under a 2-character hex subdirectory derived from the
-first two characters of the template name's hash. This limits the number
-of files per directory to at most 256 buckets × N templates, keeping
-directory listings manageable even for large applications.
-
-Example: hash('xxh128', 'home') = 'a1b2…'  →  {cachePath}/a1/a1b2….php
+The first two hash characters select one of up to 256 subdirectories.
 
 **Parameters**
 
@@ -253,12 +204,11 @@ Example: hash('xxh128', 'home') = 'a1b2…'  →  {cachePath}/a1/a1b2….php
 
 ---
 
-### invalidate() · <small>[🗎](../../src/Engine/Cache.php#L406)</small>
+### invalidate() · <small>[🗎](../../src/Engine/Cache.php#L381)</small>
 
 `public function invalidate(string $templateName): void`
 
-Delete the cached file for the given template name (if it exists) and
-remove it from the in-process registry.
+Delete a template's cache file and clear its in-process mappings.
 
 **Parameters**
 
@@ -273,12 +223,11 @@ remove it from the in-process registry.
 
 ---
 
-### flush() · <small>[🗎](../../src/Engine/Cache.php#L432)</small>
+### flush() · <small>[🗎](../../src/Engine/Cache.php#L404)</small>
 
 `public function flush(): void`
 
-Delete all cached files in the cache directory and clear the in-process
-registry so stale class names do not prevent recompilation.
+Delete cached files and clear per-template in-process mappings.
 
 **Return value**
 
@@ -287,12 +236,11 @@ registry so stale class names do not prevent recompilation.
 
 ---
 
-### getLoadedClassName() · <small>[🗎](../../src/Engine/Cache.php#L468)</small>
+### getLoadedClassName() · <small>[🗎](../../src/Engine/Cache.php#L439)</small>
 
 `public function getLoadedClassName(string $templateName): string|null`
 
-Return the class name that is currently live in this process for the
-given template name, or null if the template has not been loaded yet.
+Return the loaded class name for a template, or null if it is not loaded.
 
 **Parameters**
 
@@ -307,13 +255,13 @@ given template name, or null if the template has not been loaded yet.
 
 ---
 
-### getLoadedCodeFile() · <small>[🗎](../../src/Engine/Cache.php#L478)</small>
+### getLoadedCodeFile() · <small>[🗎](../../src/Engine/Cache.php#L449)</small>
 
 `public function getLoadedCodeFile(string $templateName): string|null`
 
-Physical path of the compiled file that is live for a template, or null.
+Return the loaded compiled file path for a template, or null.
 
-Error mapping compares a throwable's origin file against this.
+Used to map errors to their template source.
 
 **Parameters**
 

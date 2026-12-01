@@ -482,7 +482,7 @@ class SecurityErrorMappingTest extends BaseTestCase
         $this->assertSame('one', $engine->renderPartial('array_paths', ['x' => 'one']));
 
         $cache = new \ReflectionProperty($engine, 'cache');
-        $cache->setAccessible(true);
+        //$cache->setAccessible(true);
         $className = $cache->getValue($engine)->getLoadedClassName('array_paths');
 
         // A non-file loader has no path to report, so the parallel entry is ''

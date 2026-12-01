@@ -9,35 +9,36 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
-- **`FileLoader` clears PHP's stat and realpath caches before checking template
-  mtimes**, so long-lived workers detect file changes and symlink-based deployments.
-- **`Cache::load()` resolves a class before requiring its file**, avoiding fatal
-  redeclarations when the same class is already loaded from another cache directory.
-- **Error mapping uses the template class's declaring file**, including when that
-  file is in a different cache directory from the configured one.
+- **Template mtimes are read through PHP's stat cache.** `FileLoader` now clears
+  PHP's stat and realpath caches before checking a template's mtime. Without this a
+  long-lived worker kept answering from a cached `filemtime()`, so an edited template
+  was never seen to be stale; symlinked template roots had the same problem.
+- **`Cache::setPath()` now clears the in-process class and path registries.** Both are
+  keyed by template name only, so an engine pointed at a second cache directory kept
+  resolving a template to the file it had already loaded from the first.
 
 ### Changed
 
-- **Each template has one compiled file**, `cache/<bucket>/<hash>.php`, containing
-  its class and freshness metadata: compiler version, dependency revisions, policy
-  digest, and debug flag. This replaces the serialized `.ptr` file and separate
-  content-addressed body. Warm freshness checks use `is_file()` and the class's
-  static metadata.
-- **Identical recompilations leave the cache file unchanged**, preserving the shared
-  OPcache entry. The content comparison adds work only during compilation.
-- **Cache naming retains `xxh128` template hashes and `xxh3` source digests** in
-  class names. Files from the previous layout use different paths and are recompiled;
-  `COMPILER_VERSION` is now `34`.
+- **Template source revisions and policy digests now use `xxh3` instead of
+  `fnv1a64`.** This changes the hash values used to track template freshness and
+  policy changes.
+- **Every existing cache entry is recompiled once.** Cache paths now hash the template
+  name with `xxh128` instead of `md5`, so caches written by `0.6.0` are at paths this version never reads.
+- **`Cache::setPath()` no longer leaves stale entries behind**, so switching cache
+  directories — the usual way to isolate tests or tenants — behaves as if the new
+  engine had just booted.
+- **Class names embed the emitted source digest** (`xxh3`) alongside the `xxh128`
+  template hash.
 
 ### Removed
 
-- **Pointer-cache and pruning APIs:** `PointerCache`; `Cache::usePointerCache()`,
-  `Cache::hasPointerCache()`, `Cache::prune()` and `Cache::codeFilePath()`; and
-  `ClarityEngine::usePointerCache()`, `ClarityEngine::hasPointerCache()` and
-  `ClarityEngine::pruneCache()`. One file per template leaves no pointer to cache or
-  superseded body to prune.
-- **`Cache::classNameFor()`**, since the source digest is not known before compilation.
-  `getLoadedClassName()` reports the live class name.
+- **`enableDebug()` and `disableDebug()`.** Use `setDebugMode(true)` and
+  `setDebugMode(false)`; the aliases only forwarded to it, and `setDebugMode()`
+  already accepts a `DumpOptions` where `enableDebug()` did.
+- **`Cache::classNameFor()`.** It has no counterpart, because a compiled class name now
+  includes a digest of the code that was emitted and that is not known before
+  compiling. To find the class for a template, `load()` it and then call
+  `getLoadedClassName()`, which reports the class that is actually live.
 
 ## [0.6.0] - 2026-11-24
 

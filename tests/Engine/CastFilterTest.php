@@ -188,7 +188,7 @@ class CastFilterTest extends BaseTestCase
         $registry = TestClarityEngine::withPolicy(Policy::default())->getRegistry();
 
         $callables = new \ReflectionProperty($registry, 'callables');
-        $callables->setAccessible(true);
+        //$callables->setAccessible(true);
         $table = $callables->getValue($registry);
 
         foreach (['int', 'float', 'string', 'bool', 'array', 'object'] as $name) {

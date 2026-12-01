@@ -47,7 +47,7 @@ class DebugDumpTest extends TestCase
         $engine->setViewPath($viewDir)->setCachePath($cacheDir)->setExtension('clarity.html');
 
         if ($opts !== null) {
-            $engine->enableDebug($opts);
+            $engine->setDebugMode($opts);
         }
 
         return [$engine, $viewDir];
@@ -65,7 +65,7 @@ class DebugDumpTest extends TestCase
 
     public function testDumpIsPrunedToEmptyStringInProductionMode(): void
     {
-        [$engine, $viewDir] = $this->createIsolatedEngine(); // no enableDebug()
+        [$engine, $viewDir] = $this->createIsolatedEngine(); // no setDebugMode()
 
         $view = $this->writeTpl($viewDir, 'dump_prod', '{{ dump(x) }}');
         $output = $engine->renderPartial($view, ['x' => 'hello']);
@@ -237,7 +237,7 @@ class DebugDumpTest extends TestCase
     }
 
     // =========================================================================
-    // setDebugMode() is the one debug switch (enableDebug() is an alias)
+    // setDebugMode() is the one debug switch
     // =========================================================================
 
     public function testSetDebugModeInstallsTheFullDebugExperience(): void
@@ -255,7 +255,7 @@ class DebugDumpTest extends TestCase
         $this->assertNotNull($engine->getDebugBus());
     }
 
-    public function testSetDebugModeMasksSecretsLikeEnableDebug(): void
+    public function testSetDebugModeMasksSecrets(): void
     {
         [$engine, $viewDir] = $this->createIsolatedEngine();
         $engine->setDebugMode(true);
@@ -293,7 +293,7 @@ class DebugDumpTest extends TestCase
     public function testTurningDebugOffRemovesTheDebugFormatters(): void
     {
         [$engine, $viewDir] = $this->createIsolatedEngine();
-        $engine->enableDebug();           // installs the renderer + dd handler
+        $engine->setDebugMode(true);      // installs the renderer + dd handler
         $engine->setDebugMode(false);     // …and this must take both away again
 
         // dump() must not keep the old renderer alive …
@@ -349,7 +349,7 @@ class DebugDumpTest extends TestCase
 
     public function testDumpFilterIsEliminatedInProduction(): void
     {
-        [$engine, $viewDir] = $this->createIsolatedEngine(); // no enableDebug()
+        [$engine, $viewDir] = $this->createIsolatedEngine(); // no setDebugMode()
 
         $view = $this->writeTpl(
             $viewDir,

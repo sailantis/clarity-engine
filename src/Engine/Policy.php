@@ -667,7 +667,7 @@ final class Policy
             . "\x1F" . \implode("\x1E", $filters)
             . "\x1F" . \implode("\x1E", $denied);
 
-        return $this->digestCache = \hash('fnv1a64', $canonical);
+        return $this->digestCache = \hash('xxh3', $canonical);
     }
 
     private static function normalizeName(string $name): string

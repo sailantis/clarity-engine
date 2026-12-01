@@ -58,7 +58,7 @@ abstract class BaseTestCase extends PHPUnitTestCase
     {
         $engine = TestEnvironment::engine();
         $cache  = new \ReflectionProperty($engine, 'cache');
-        $cache->setAccessible(true);
+        //$cache->setAccessible(true);
         $className = $cache->getValue($engine)->getLoadedClassName($view);
 
         $this->assertIsString($className, 'the template must be compiled and loaded');
