@@ -175,30 +175,35 @@ and decoding took 39.3 µs with `serialize()` versus 47.0 µs with JSON.
 
 ### Pointer cache (APCu)
 
-The `.ptr` file remains the durable record. A pointer cache only fronts *reads*,
-so a restart, a `clearCache()`, or a host without APCu degrades to slower — never
-to wrong.
+The `.ptr` file remains the durable record; APCu caches pointer reads only. If APCu
+restarts, `flushCache()` is called, or APCu is unavailable, the engine reads the
+pointer from the file instead. This affects performance, not results.
 
 ```php
-$engine->useApcuPointerCache();     // returns bool: false if APCu is unusable here
+$engine->usePointerCache();         // Chainable; use hasPointerCache() to check availability.
 ```
 
-Under FPM every worker shares one APCu segment, so a pointer any worker has already
-read is available to all of them. That is the case worth optimising: a cold request
-drops from a `file_get_contents()` + `unserialize()` to an `apcu_fetch()` (measured:
-166 µs → 46 µs per render). A long-lived worker gains nothing, because it answers
-from its own in-process registry (~27 µs) and never reaches either store.
+Pointer caching helps because **PHP statics do not survive a request**. `Cache::$loaded`
+is a static property, and `php_request_shutdown` resets statics at the end of every
+request — in every SAPI, whether or not the worker is recycled. Verified on the benchmark
+VM through a live FPM pool: a counter held in a `static` property read `counter=1` on five
+consecutive requests served by the **same** worker PID. A worker that has rendered a
+template a thousand times still finds an empty registry on the next request, and still
+reads the pointer.
 
-`useApcuPointerCache()` returns whether APCu is actually usable and
-`hasPointerCache()` reports the same thing, so a host where the extension is missing
-or `apc.enable_cli` is off says so instead of silently doing nothing.
+That is the gap a shared segment fills. Through the same pool, an APCu entry read `MISS`
+then `HIT HIT HIT HIT` across those requests — it outlives the request, the statics do not.
+So the saving is roughly **5 µs per rendered template, per request**: small beside a
+framework boot, real beside a template engine's own render.
 
-Any backend can be injected with `setPointerCache()` — it only needs `get()`,
-`put()`, `forget()` and `isAvailable()`:
+Long-lived workers (Volucer, RoadRunner, Swoole) are the ones that gain nothing: they keep
+their own in-process state across requests, so they never re-read the pointer at all.
 
-```php
-$engine->setPointerCache(new MyPointerCache());   // null = read from disk only
-```
+`usePointerCache()` returns the engine for chaining, even when APCu is unavailable.
+Use `hasPointerCache()` to check whether the layer is installed and can store entries.
+It returns `false` if the APCu extension is missing, `apc.enabled` is off, or, under CLI, `apc.enable_cli` is off. Since `apc.enable_cli` is off by default, enable it before using pointer caching in a CLI process or benchmark.
+
+The pointer cache is the final, APCu-specific `Clarity\Engine\PointerCache` class; no other backend can be configured. Without APCu, the engine reads pointer files.
 
 Superseded bodies can be removed with:
 

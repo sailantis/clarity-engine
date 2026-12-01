@@ -16,6 +16,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   preventing comment-only edits from leaving stale revisions when emitted code is
   unchanged.
 
+- **Cache path changes clear in-process registries**, preventing templates from
+  another directory from being served.
+- **Error mapping uses the template class's declaring file**, including when
+  templates with the same name are compiled in different cache directories.
+
 ### Changed
 
 - **Compiled templates use immutable, content-addressed bodies.** Each template has a
@@ -33,20 +38,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `getLoadedCodeFile()` expose compiled body paths.
 - **Optional APCu pointer cache.** `PointerCache` fronts pointer reads and is enabled with
   `ClarityEngine::usePointerCache()`; `hasPointerCache()` reports whether APCu can actually
-  store. Under FPM the segment is shared across workers, cutting a cold request's pointer read
-  from 166 µs to 46 µs; long-lived workers answer from their in-process registry instead and
-  gain nothing. `.ptr` files remain authoritative: a read that misses the entry falls through
-  to the file, and every eviction (`invalidate()`, `flush()`, `setPath()`) clears both.
+  store. PHP statics are reset by `php_request_shutdown`, so `Cache::$loaded` is empty on
+  every request even in a worker that is never recycled — meaning a pointer is read on
+  every render. Measured on the benchmark VM, that read costs ~5.9 µs from the `.ptr` file
+  against ~0.8 µs from `apcu_fetch()`, so the layer saves roughly 5 µs per rendered
+  template per request under FPM. Long-lived workers (Volucer, RoadRunner, Swoole) keep
+  their own in-process state and gain nothing. `.ptr` files remain authoritative: a read
+  that misses the entry falls through to the file, and every eviction (`invalidate()`,
+  `flush()`, `setPath()`) clears both.
 - **Cache pruning.** `Cache::prune()` and `ClarityEngine::pruneCache()` remove
   superseded and legacy files while preserving bodies referenced by pointers.
   `--older-than` skips recent files; the framework exposes this as `cache:prune`.
-
-### Fixed
-
-- **Cache path changes clear in-process registries**, preventing templates from
-  another directory from being served.
-- **Error mapping uses the template class's declaring file**, including when
-  templates with the same name are compiled in different cache directories.
 
 ## [0.6.0] - 2026-11-24
 
@@ -1410,7 +1412,8 @@ setSandboxMode(false) to let a PHP function of the same name be used.` The
   removed the documented-but-unimplemented `loop` object.
 - Removed a stale docblock reference to a `castToArray()` that no longer exists.
 
-[Unreleased]: https://github.com/sailantis/clarity-engine/compare/v0.5.0...HEAD
+[Unreleased]: https://github.com/sailantis/clarity-engine/compare/v0.6.0...HEAD
+[0.6.0]: https://github.com/sailantis/clarity-engine/releases/tag/v0.6.0
 [0.5.0]: https://github.com/sailantis/clarity-engine/releases/tag/v0.5.0
 [0.4.3]: https://github.com/sailantis/clarity-engine/releases/tag/v0.4.3
 [0.4.2]: https://github.com/sailantis/clarity-engine/releases/tag/v0.4.2

@@ -231,7 +231,7 @@ digest and only the first writes.
 
 ---
 
-### cacheFilePath() · <small>[🗎](../../src/Engine/Cache.php#L373)</small>
+### cacheFilePath() · <small>[🗎](../../src/Engine/Cache.php#L375)</small>
 
 `public function cacheFilePath(string $templateName): string`
 
@@ -239,10 +239,12 @@ The pointer file for a template: which content-addressed code file is
 currently live.
 
 Kept at the historical path (`<bucket>/<hash>.php`) so existing
-deployments and `cache:clear` need no changes, but it is now a small PHP
-file that returns metadata. A compiled file written by an older Clarity
-version returns a class-name string instead; `readPointer()` reports
-that as "no pointer" and the template is simply recompiled.
+deployments and `cache:clear` need no changes, but the file no longer
+holds PHP: it is a serialized array read with `file_get_contents()` and
+`unserialize()`, so a template cache hit never `include`s anything. A
+file written by an older Clarity version holds a compiled class
+definition instead; `readPointerFile()` rejects it as "no pointer"
+and the template is simply recompiled.
 
 **Parameters**
 
@@ -257,7 +259,7 @@ that as "no pointer" and the template is simply recompiled.
 
 ---
 
-### codeFilePath() · <small>[🗎](../../src/Engine/Cache.php#L386)</small>
+### codeFilePath() · <small>[🗎](../../src/Engine/Cache.php#L388)</small>
 
 `public function codeFilePath(string $templateName, string $className): string`
 
@@ -282,7 +284,7 @@ different path.
 
 ---
 
-### usePointerCache() · <small>[🗎](../../src/Engine/Cache.php#L408)</small>
+### usePointerCache() · <small>[🗎](../../src/Engine/Cache.php#L410)</small>
 
 `public function usePointerCache(bool $enabled = true): static`
 
@@ -301,7 +303,7 @@ Install APCu based cache that sits in front of the pointer files.
 
 ---
 
-### hasPointerCache() · <small>[🗎](../../src/Engine/Cache.php#L431)</small>
+### hasPointerCache() · <small>[🗎](../../src/Engine/Cache.php#L433)</small>
 
 `public function hasPointerCache(): bool`
 
@@ -319,7 +321,7 @@ looks identical to working.
 
 ---
 
-### invalidate() · <small>[🗎](../../src/Engine/Cache.php#L655)</small>
+### invalidate() · <small>[🗎](../../src/Engine/Cache.php#L657)</small>
 
 `public function invalidate(string $templateName): void`
 
@@ -345,7 +347,7 @@ which is the cost this layout exists to avoid.
 
 ---
 
-### flush() · <small>[🗎](../../src/Engine/Cache.php#L687)</small>
+### flush() · <small>[🗎](../../src/Engine/Cache.php#L689)</small>
 
 `public function flush(): void`
 
@@ -365,7 +367,7 @@ was namespaced to.
 
 ---
 
-### prune() · <small>[🗎](../../src/Engine/Cache.php#L744)</small>
+### prune() · <small>[🗎](../../src/Engine/Cache.php#L746)</small>
 
 `public function prune(int $olderThanSeconds = 0): array`
 
@@ -405,7 +407,7 @@ Anything unrecognised is left alone.
 
 ---
 
-### classNameFor() · <small>[🗎](../../src/Engine/Cache.php#L877)</small>
+### classNameFor() · <small>[🗎](../../src/Engine/Cache.php#L879)</small>
 
 `public function classNameFor(string $templateName): string`
 
@@ -428,7 +430,7 @@ stable for unchanged source and different for changed source.  Use
 
 ---
 
-### getLoadedClassName() · <small>[🗎](../../src/Engine/Cache.php#L886)</small>
+### getLoadedClassName() · <small>[🗎](../../src/Engine/Cache.php#L888)</small>
 
 `public function getLoadedClassName(string $templateName): string|null`
 
@@ -448,7 +450,7 @@ given template name, or null if the template has not been loaded yet.
 
 ---
 
-### getLoadedCodeFile() · <small>[🗎](../../src/Engine/Cache.php#L898)</small>
+### getLoadedCodeFile() · <small>[🗎](../../src/Engine/Cache.php#L900)</small>
 
 `public function getLoadedCodeFile(string $templateName): string|null`
 

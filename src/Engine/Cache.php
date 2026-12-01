@@ -365,10 +365,12 @@ class Cache
      * currently live.
      *
      * Kept at the historical path (`<bucket>/<hash>.php`) so existing
-     * deployments and `cache:clear` need no changes, but it is now a small PHP
-     * file that returns metadata. A compiled file written by an older Clarity
-     * version returns a class-name string instead; {@see readPointer()} reports
-     * that as "no pointer" and the template is simply recompiled.
+     * deployments and `cache:clear` need no changes, but the file no longer
+     * holds PHP: it is a serialized array read with `file_get_contents()` and
+     * `unserialize()`, so a template cache hit never `include`s anything. A
+     * file written by an older Clarity version holds a compiled class
+     * definition instead; {@see readPointerFile()} rejects it as "no pointer"
+     * and the template is simply recompiled.
      */
     public function cacheFilePath(string $templateName): string
     {
