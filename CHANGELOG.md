@@ -9,46 +9,35 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
-- **`FileLoader` clears stat and realpath caches before checking template mtimes,**
-  so long-lived workers detect edits and symlink-based deployments.
-
-- **Pointer-cache writes refresh dependency revisions before comparing pointer bytes,**
-  preventing comment-only edits from leaving stale revisions when emitted code is
-  unchanged.
-
-- **Cache path changes clear in-process registries**, preventing templates from
-  another directory from being served.
-- **Error mapping uses the template class's declaring file**, including when
-  templates with the same name are compiled in different cache directories.
+- **`FileLoader` clears PHP's stat and realpath caches before checking template
+  mtimes**, so long-lived workers detect file changes and symlink-based deployments.
+- **`Cache::load()` resolves a class before requiring its file**, avoiding fatal
+  redeclarations when the same class is already loaded from another cache directory.
+- **Error mapping uses the template class's declaring file**, including when that
+  file is in a different cache directory from the configured one.
 
 ### Changed
 
-- **Compiled templates use immutable, content-addressed bodies.** Each template has a
-  serialized `.ptr` file naming its current body and a PHP body file keyed by the
-  emitted-source digest. Unchanged recompiles reuse the body and pointer; changed
-  templates write a new body without invalidating shared OPcache entries. In testing,
-  300 forced recompiles of a 100-line template produced one body and no OPcache waste.
-  Pointer files store serialized data and are read without including PHP files. Existing
-  cache directories are recompiled on first use.
+- **Each template has one compiled file**, `cache/<bucket>/<hash>.php`, containing
+  its class and freshness metadata: compiler version, dependency revisions, policy
+  digest, and debug flag. This replaces the serialized `.ptr` file and separate
+  content-addressed body. Warm freshness checks use `is_file()` and the class's
+  static metadata.
+- **Identical recompilations leave the cache file unchanged**, preserving the shared
+  OPcache entry. The content comparison adds work only during compilation.
+- **Cache naming retains `xxh128` template hashes and `xxh3` source digests** in
+  class names. Files from the previous layout use different paths and are recompiled;
+  `COMPILER_VERSION` is now `34`.
 
-### Added
+### Removed
 
-- **Template cache utilities.** `Cache::templateHash()` centralizes the `xxh128`
-  template-name hash used by paths and class names. `Cache::codeFilePath()` and
-  `getLoadedCodeFile()` expose compiled body paths.
-- **Optional APCu pointer cache.** `PointerCache` fronts pointer reads and is enabled with
-  `ClarityEngine::usePointerCache()`; `hasPointerCache()` reports whether APCu can actually
-  store. PHP statics are reset by `php_request_shutdown`, so `Cache::$loaded` is empty on
-  every request even in a worker that is never recycled — meaning a pointer is read on
-  every render. Measured on the benchmark VM, that read costs ~5.9 µs from the `.ptr` file
-  against ~0.8 µs from `apcu_fetch()`, so the layer saves roughly 5 µs per rendered
-  template per request under FPM. Long-lived workers (Volucer, RoadRunner, Swoole) keep
-  their own in-process state and gain nothing. `.ptr` files remain authoritative: a read
-  that misses the entry falls through to the file, and every eviction (`invalidate()`,
-  `flush()`, `setPath()`) clears both.
-- **Cache pruning.** `Cache::prune()` and `ClarityEngine::pruneCache()` remove
-  superseded and legacy files while preserving bodies referenced by pointers.
-  `--older-than` skips recent files; the framework exposes this as `cache:prune`.
+- **Pointer-cache and pruning APIs:** `PointerCache`; `Cache::usePointerCache()`,
+  `Cache::hasPointerCache()`, `Cache::prune()` and `Cache::codeFilePath()`; and
+  `ClarityEngine::usePointerCache()`, `ClarityEngine::hasPointerCache()` and
+  `ClarityEngine::pruneCache()`. One file per template leaves no pointer to cache or
+  superseded body to prune.
+- **`Cache::classNameFor()`**, since the source digest is not known before compilation.
+  `getLoadedClassName()` reports the live class name.
 
 ## [0.6.0] - 2026-11-24
 

@@ -92,7 +92,7 @@ class OutputBufferTest extends BaseTestCase
     private function compiledFileFor(string $view): string
     {
         $cache = new Cache($this->cacheDir);
-        $file  = $cache->getLoadedCodeFile($view);
+        $file  = $cache->cacheFilePath($view);
         $this->assertNotNull($file, 'the template must have been compiled to disk');
         $this->assertFileExists($file);
 

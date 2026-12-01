@@ -70,12 +70,12 @@ caller's buffer if a template closed clarity's buffer illegally.
 
 ## Public Constants
 
-- **COMPILER_VERSION** = `33`
+- **COMPILER_VERSION** = `34`
 - **INTERNAL_PREFIX** = `'__c_'`
 
 ## Public methods
 
-### __construct() · <small>[🗎](../../src/Engine/Compiler.php#L303)</small>
+### __construct() · <small>[🗎](../../src/Engine/Compiler.php#L306)</small>
 
 `public function __construct(): mixed`
 
@@ -86,7 +86,7 @@ caller's buffer if a template closed clarity's buffer illegally.
 
 ---
 
-### default() · <small>[🗎](../../src/Engine/Compiler.php#L308)</small>
+### default() · <small>[🗎](../../src/Engine/Compiler.php#L311)</small>
 
 `public static function default(): static`
 
@@ -97,7 +97,7 @@ caller's buffer if a template closed clarity's buffer illegally.
 
 ---
 
-### setRegistry() · <small>[🗎](../../src/Engine/Compiler.php#L320)</small>
+### setRegistry() · <small>[🗎](../../src/Engine/Compiler.php#L323)</small>
 
 `public function setRegistry(Clarity\Engine\Registry $registry): static`
 
@@ -114,7 +114,7 @@ caller's buffer if a template closed clarity's buffer illegally.
 
 ---
 
-### setDebugMode() · <small>[🗎](../../src/Engine/Compiler.php#L327)</small>
+### setDebugMode() · <small>[🗎](../../src/Engine/Compiler.php#L330)</small>
 
 `public function setDebugMode(bool $debug): static`
 
@@ -131,7 +131,7 @@ caller's buffer if a template closed clarity's buffer illegally.
 
 ---
 
-### setPolicy() · <small>[🗎](../../src/Engine/Compiler.php#L352)</small>
+### setPolicy() · <small>[🗎](../../src/Engine/Compiler.php#L355)</small>
 
 `public function setPolicy(Clarity\Engine\Policy $policy): static`
 

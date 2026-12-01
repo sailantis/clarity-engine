@@ -652,24 +652,6 @@ trait ClarityEngineTrait
     }
 
     /**
-     * Install an APCu based pointer cache layer.
-     *
-     * @param bool $enabled Whether to enable the pointer cache.
-     * @return static
-     */
-    public function usePointerCache(bool $enabled = true): static
-    {
-        $this->cache->usePointerCache($enabled);
-        return $this;
-    }
-
-    /** Whether a pointer layer is installed AND able to store anything. */
-    public function hasPointerCache(): bool
-    {
-        return $this->cache->hasPointerCache();
-    }
-
-    /**
      * Get the currently configured cache directory.
      *
      * @return string Absolute path to the cache directory.
@@ -721,22 +703,6 @@ trait ClarityEngineTrait
     {
         $this->cache->flush();
         return $this;
-    }
-
-    /**
-     * Delete compiled bodies that no pointer references any more.
-     *
-     * Bodies are content-addressed, so a changed template leaves its previous
-     * version on disk under a digest nothing points at. Those files are inert;
-     * this removes them. Intended for a maintenance task rather than the request
-     * path, because a worker may hold a pointer it read a moment ago.
-     *
-     * @param int $olderThanSeconds Only remove bodies untouched for this long. 0 = any age.
-     * @return array{removed: int, kept: int}
-     */
-    public function pruneCache(int $olderThanSeconds = 0): array
-    {
-        return $this->cache->prune($olderThanSeconds);
     }
 
     /**
@@ -1157,32 +1123,16 @@ trait ClarityEngineTrait
             return 0;
         }
 
-        $cachePath  = $this->cache->getLoadedCodeFile($templateName);
-        if ($cachePath === null) {
-            return 0;
-        }
-
-        $cacheReal  = \realpath($cachePath);
-        $cacheForms = $cacheReal === false ? [$cachePath] : [$cachePath, $cacheReal];
-
         // The class may have been declared from a DIFFERENT directory than the one
         // this cache currently points at: two engines in one process, a rotated
         // cache dir, a test harness.  Reflection reports where the bytecode
-        // actually came from, so add it as a candidate instead of assuming the
-        // current pointer names the file the exception will mention.
-        try {
-            $declared = (new \ReflectionClass($className))->getFileName();
-        } catch (\ReflectionException) {
-            $declared = false;
-        }
+        // actually came from, so ask it first instead of assuming the current
+        // directory names the file the exception will mention.
+        $cachePath = $this->classOriginFile($className)
+            ?? $this->cache->cacheFilePath($templateName);
 
-        if (\is_string($declared) && $declared !== '' && !in_array($declared, $cacheForms, true)) {
-            $declaredReal    = \realpath($declared);
-            $cacheForms[]    = $declared;
-            if ($declaredReal !== false) {
-                $cacheForms[] = $declaredReal;
-            }
-        }
+        $cacheReal  = \realpath($cachePath);
+        $cacheForms = $cacheReal === false ? [$cachePath] : [$cachePath, $cacheReal];
 
         $file = $e->getFile();
         if (in_array($file, $cacheForms, true)) {
@@ -1198,6 +1148,30 @@ trait ClarityEngineTrait
         }
 
         return 0;
+    }
+
+    /**
+     * Physical file a compiled template class was declared from, or null.
+     *
+     * The class may have been declared from a different cache directory than the
+     * one currently configured, so this is the only reliable answer to "which file
+     * will PHP name when this template raises a diagnostic?".
+     *
+     * @param class-string|null $className
+     */
+    private function classOriginFile(?string $className): ?string
+    {
+        if ($className === null || $className === '') {
+            return null;
+        }
+
+        try {
+            $file = (new \ReflectionClass($className))->getFileName();
+        } catch (\ReflectionException) {
+            return null;
+        }
+
+        return \is_string($file) && $file !== '' ? $file : null;
     }
 
     /**
@@ -1238,10 +1212,14 @@ trait ClarityEngineTrait
     {
         return function (int $errno, string $errstr, string $errfile, int $errline) use ($templateName, &$previousHandler): bool {
 
-            // The compiled body lives in a content-addressed file, so the path is
-            // resolved per event rather than captured: a long-lived worker may
-            // have recompiled the template since this closure was built.
-            $cacheFile = $this->cache->getLoadedCodeFile($templateName) ?? $this->cache->cacheFilePath($templateName);
+            // The live class may have been declared from a DIFFERENT directory than
+            // this cache now points at: two engines in one process, a retargeted
+            // cache dir, a test harness. Reflection reports where the bytecode
+            // actually came from, so prefer it — otherwise every in-template
+            // diagnostic would look foreign and be handed to the application,
+            // silently skipping the mapping this handler exists for.
+            $className = $this->cache->getLoadedClassName($templateName);
+            $cacheFile = $this->classOriginFile($className) ?? $this->cache->cacheFilePath($templateName);
 
             // Diagnostics raised outside the compiled template belong to the
             // application, not to the template → hand them to the handler that

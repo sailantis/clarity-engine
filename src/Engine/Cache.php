@@ -4,23 +4,19 @@ namespace Clarity\Engine;
 /**
  * Cache for compiled Clarity template classes.
  *
- * Each template has a `.ptr` file naming its current body and an immutable,
- * content-addressed PHP body (`<hash>-<digest>.php`). Reusing bodies avoids
- * rewriting files and invalidating shared OPcache entries.
+ * Each template has one compiled PHP file at `<bucket>/<hash>.php`, where the
+ * hash is derived from its name ({@see templateHash()}). The class stores its
+ * compiler version, policy digest, debug flag, and dependency revisions.
  *
- * Files remain the durable record; an optional {@see PointerCache} (APCu) caches
- * pointer reads. The shared `Cache::$classNames` registry maps template names to
- * loaded classes for warm lookups.
- *
+ * Identical output is not rewritten, preserving the shared OPcache entry. The
+ * comparison runs during compilation and adds no work to rendering.
  */
 class Cache
 {
     /**
-     * Return the 32-character `xxh128` digest used in cache paths and class names.
+     * Return the 32-character `xxh128` digest used in cache paths.
      *
-     * A shared hash keeps pointer, body and class names consistent for cache
-     * lookup and pruning. It is intended for cache naming, not adversarial
-     * collision resistance.
+     * This stable hash is for cache naming, not collision resistance.
      */
     public static function templateHash(string $templateName): string
     {
@@ -29,55 +25,42 @@ class Cache
 
     private string $path;
 
-    /** Optional in-memory layer in front of pointer reads. */
-    private ?PointerCache $pointerCache = null;
-
     /**
-     * Seconds to reuse a positive freshness verdict before checking the filesystem.
-     * The default, 0, checks on every render; a positive value bounds template
-     * staleness. {@see invalidate()} and {@see flush()} clear verdicts immediately.
+     * Seconds to reuse a fresh verdict before checking the filesystem.
+     * The default, 0, checks on every render. {@see invalidate()} and {@see flush()}
+     * clear cached verdicts immediately.
      */
     private int $revalidateFreq = 0;
 
     /**
-     * Last filesystem freshness verdict per template, with the time it was
-     * reached: name => [checkedAt (float), fresh (bool)].
-     *
-     * Only positive verdicts are reused. A stale verdict is never cached — the
-     * recompile that follows must see the new state.
+     * Freshness check time and result per template: name => [time, fresh].
+     * Stale verdicts are not cached.
      *
      * @var array<string, array{0: float, 1: bool}>
      */
     private array $freshCheckedAt = [];
 
     /**
-     * In-process registry: templateName → the class name that was loaded (via
-     * require) in this PHP process.  Shared across all Cache instances.
+     * Class loaded for each template in this process, shared across Cache instances.
      *
      * @var array<string, string>
      */
     private static array $classNames = [];
 
     /**
-     * In-process registry: templateName → the file that was required, plus the
-     * metadata needed to answer {@see isFresh()} without touching the disk.
+     * Compiled file loaded for each template in this process.
      *
-     * `isFresh()` runs on every render.  Keeping the verdict's inputs here means
-     * a warm template costs one array lookup instead of a `require`, which is
-     * what makes the content-addressed layout (an extra manifest file) free on
-     * the hot path.
-     *
-     * @var array<string, array{class: string, file: string, version: int, deps: array<string, int|string>}>
+     * @var array<string, string>
      */
-    private static array $loaded = [];
+    private static array $files = [];
 
     /**
-     * Shape version of the serialized pointer payload.
+     * Class declared by each cache file. Kept for the process lifetime because
+     * declared classes remain loaded after other registries are cleared.
      *
-     * Folded into every pointer, so a future change to the record is detected as
-     * "no pointer" (recompile) rather than silently misread.
+     * @var array<string, string>
      */
-    private const POINTER_FORMAT = 1;
+    private static array $classByFile = [];
 
     public function __construct(string $path = '')
     {
@@ -87,28 +70,14 @@ class Cache
     }
 
     /**
-     * Change the cache directory at runtime.
-     *
-     * Clearing the in-process registries is not optional: they memoise "what is
-     * live for this template name", and a different directory is a different
-     * world — a pointer there can name a different class built from different
-     * source. Leaving them populated made a newly registered directive appear to
-     * be "already compiled", so the template was served from the old body.
+     * Change the cache directory and clear per-template in-process state.
      */
     public function setPath(string $path): static
     {
-        $previous = $this->path;
-
-        $this->path = \rtrim($path, '/\\');
+        $this->path           = \rtrim($path, '/\\');
         self::$classNames     = [];
-        self::$loaded         = [];
+        self::$files          = [];
         $this->freshCheckedAt = [];
-
-        // Evict pointers from the old namespace before retargeting the layer.
-        if ($this->pointerCache !== null) {
-            PointerCache::evictDirectory($previous);
-            $this->pointerCache = new PointerCache($this->path);
-        }
 
         return $this;
     }
@@ -119,10 +88,9 @@ class Cache
     }
 
     /**
-     * Set how many seconds a freshness verdict may be reused for.
+     * Set how many seconds a fresh verdict may be reused.
      *
-     * See {@see $revalidateFreq}. 0 — the default — restores a per-render
-     * filesystem check; a positive value bounds staleness by that many seconds.
+     * A value of 0 checks the filesystem on every render.
      *
      * @param int $seconds Seconds; negative values are treated as 0.
      */
@@ -134,7 +102,7 @@ class Cache
     }
 
     /**
-     * How many seconds a freshness verdict is reused for.
+     * Number of seconds a fresh verdict is reused for.
      */
     public function getRevalidateFreq(): int
     {
@@ -144,27 +112,13 @@ class Cache
     // -------------------------------------------------------------------------
 
     /**
-     * Check whether a valid (non-stale) cached file exists for the given
-     * logical template name.
+     * Check whether a compiled template exists, uses the current compiler version,
+     * and has unchanged dependency revisions.
      *
-     * Freshness rules
-     * ---------------
-     * 1. A compiled class for this template name is known (either loaded in
-     *    this process already, or loadable from the cache file).
-     * 2. The class was produced by the current compiler version. A change in
-     *    Compiler::COMPILER_VERSION is a change in emitted semantics (e.g. the
-     *    two-variable for loop binding (key, value) instead of (value, key)), so
-     *    the template source may be unchanged while the compiled code is wrong.
-     * 3. Every entry in the class's $dependencies still has the same revision
-     *    as recorded at compile time, as determined by calling $revisionFor.
+     * A positive verdict is reused for {@see $revalidateFreq} seconds when enabled.
      *
-     * On warm paths the class is already in memory; the static properties are
-     * read directly. The only file access is the `is_file()` check before `load()`.
-     *
-     * @param string   $templateName  Logical template name (e.g. 'home', 'layouts/base').
-     * @param callable $revisionFor   fn(string $name): int|string — returns the current
-     *                                revision for a dependency name. The engine passes a
-     *                                closure that calls the active TemplateLoader.
+     * @param string   $templateName Logical template name.
+     * @param callable $revisionFor  Returns the current revision for a dependency.
      */
     public function isFresh(string $templateName, callable $revisionFor): bool
     {
@@ -177,27 +131,34 @@ class Cache
             }
         }
 
-        $pointer = $this->readPointer($templateName);
+        $className = $this->loadedClassName($templateName);
 
-        if ($pointer === null) {
+        if ($className === null) {
             unset($this->freshCheckedAt[$templateName]);
             return false;
         }
 
         // Check if the emitted bytecode comes from the current compiler.
-        if ($pointer['version'] !== Compiler::COMPILER_VERSION) {
+        if (($className::$compilerVersion ?? 0) !== Compiler::COMPILER_VERSION) {
             unset($this->freshCheckedAt[$templateName]);
             return false;
         }
 
-        foreach ($pointer['deps'] as $name => $revision) {
+        $deps = $className::$dependencies ?? null;
+
+        if (!\is_array($deps)) {
+            unset($this->freshCheckedAt[$templateName]);
+            return false;
+        }
+
+        foreach ($deps as $name => $revision) {
             try {
                 if ($revisionFor($name) !== $revision) {
                     unset($this->freshCheckedAt[$templateName]);
                     return false;
                 }
             } catch (\Throwable) {
-                // Loader cannot find dep (e.g. file deleted) → stale
+                // A missing dependency means the template is stale.
                 unset($this->freshCheckedAt[$templateName]);
                 return false;
             }
@@ -209,12 +170,7 @@ class Cache
     }
 
     /**
-     * Return the class name for a loaded (or loadable) compiled template.
-     *
-     * If the template was loaded in this process already, returns from the
-     * in-process registry with no I/O.  Otherwise reads the pointer, requires
-     * the code file it names (which is content-addressed, and therefore
-     * OPcache-eligible and never rewritten) and registers the result.
+     * Return the class name for a loaded or loadable compiled template.
      *
      * @param string $templateName Logical template name.
      * @return class-string|null  Null if no cache file exists.
@@ -225,41 +181,93 @@ class Cache
             return self::$classNames[$templateName];
         }
 
-        $pointer = $this->readPointer($templateName);
-        if ($pointer === null) {
+        $file = $this->cacheFilePath($templateName);
+
+        \clearstatcache(true, $file);
+        if (!\is_file($file)) {
             return null;
         }
 
-        return $this->requireCodeFile($templateName, $pointer['class'], $pointer['file'], $pointer['version'], $pointer['deps']);
+        // Resolve the class before requiring the file: the same class may already
+        // be declared from another cache directory, making a second require fatal.
+        // Check the path registry first, then inspect already-declared classes.
+        $className = self::$classByFile[self::normalisePath($file)] ?? null;
+        $className ??= self::declaredClassIn($file);
+
+        if ($className === null) {
+            // The file returns its newly declared class name.
+            $className = require $file;
+
+            // Older cache files may return a name without declaring the class.
+            if (!\is_string($className) || $className === '' || !\class_exists($className, false)) {
+                return null;
+            }
+        }
+
+        self::$classByFile[self::normalisePath($file)] = $className;
+
+        self::$classNames[$templateName] = $className;
+        self::$files[$templateName]      = $file;
+
+        return $className;
     }
 
     /**
-     * Write a compiled template to the cache, immediately require it, and
-     * return the class name.
+     * Normalize a path for use as a registry key.
      *
-     * TWO FILES, ON PURPOSE.
+     * Use `realpath()` when possible; otherwise normalize the path string.
+     */
+    private static function normalisePath(string $path): string
+    {
+        $real = \realpath($path);
+
+        return $real === false
+            ? \str_replace('\\', '/', $path)
+            : \str_replace('\\', '/', $real);
+    }
+
+    /**
+     * Return the class declared by this file if it is already loaded.
      *
-     * The code goes to a content-addressed path
-     * (`<template-hash>-<digest>.php`, see {@see templateHash()}),
-     * and the small pointer file at {@see cacheFilePath()} says which digest is
-     * current.  That split is what removes the OPcache waste this cache used to
-     * produce: discarding a cached op_array is what adds it to
-     * `wasted_shared_memory`, so the fix is to never rewrite — and never
-     * `opcache_invalidate()` — a file whose content is still wanted.
+     * First check the file's opening bytes, then use reflection as a fallback.
+     * The fallback matches the class to this exact file.
      *
-     *  - Unchanged source recompiles to the same class name (the name is a
-     *    digest of the emitted source), so the code file already exists and is
-     *    left completely alone.  With a fixed path per template, the same
-     *    recompile had to overwrite and invalidate it, discarding the op_array
-     *    every live worker had just cached.
-     *  - Changed source lands at a NEW path, so no cached entry is discarded:
-     *    the new file is a new hash entry.  Old digests are simply unreferenced,
-     *    and {@see prune()} deletes them.
+     * @return class-string|null Null if this file's class is not loaded.
+     */
+    private static function declaredClassIn(string $file): ?string
+    {
+        $code = @\file_get_contents($file, false, null, 0, 512);
+
+        if (\is_string($code) && $code !== ''
+            && \preg_match('/^\s*<\?php\b.*?\bclass\s+([A-Za-z_][A-Za-z0-9_]*)/s', $code, $m) === 1
+            && \class_exists($m[1], false)
+        ) {
+            return $m[1];
+        }
+
+        $target = self::normalisePath($file);
+
+        foreach (\get_declared_classes() as $candidate) {
+            if (!\str_starts_with($candidate, '__Clarity_')) {
+                continue;
+            }
+
+            $origin = (new \ReflectionClass($candidate))->getFileName();
+
+            if (\is_string($origin) && self::normalisePath($origin) === $target) {
+                return $candidate;
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * Write the compiled template to disk and return its class name.
      *
-     * `require` (not `require_once`) is still correct for a genuinely new file,
-     * and is skipped entirely when the class is already declared — which is the
-     * stampede case: N workers converging on the same source all see the same
-     * digest and only the first writes.
+     * Write the file even if its class is already loaded, since another cache
+     * directory may need its own copy. Leave identical content untouched to
+     * preserve the OPcache entry.
      *
      * @param string           $templateName Logical template name.
      * @param CompiledTemplate $compiled     Result from the compiler.
@@ -268,62 +276,54 @@ class Cache
     public function writeAndLoad(string $templateName, CompiledTemplate $compiled): string
     {
         $className = $compiled->className;
-        $codeFile  = $this->codeFilePath($templateName, $className);
+        $file      = $this->cacheFilePath($templateName);
+        $code      = "<?php\n" . $compiled->code . "\n";
 
-        // The FILE is written whenever it is missing, even if the class is already
-        // declared: the same template compiled into a different cache directory
-        // (two engines, a test harness, a rotated dir) must still have its body on
-        // disk, or error mapping points at a path that does not exist there.
-        // `class_exists()` only lets us skip the `require` — writing is
-        // idempotent and content-addressed, so it costs one `is_file()` when the
-        // file is already there.
-        $this->writeCodeFile($codeFile, "<?php\n" . $compiled->code . "\n");
+        // The class name hashes the emitted source. Requiring an already-loaded
+        // class would cause a redeclaration error.
+        $this->writeCodeFile($file, $code);
 
         if (!\class_exists($className, false)) {
-            require $codeFile;
+            require $file;
         }
 
-        $this->writePointer($templateName, $className, $compiled->dependencies);
+        self::$classByFile[self::normalisePath($file)] = $className;
 
         self::$classNames[$templateName] = $className;
-        self::$loaded[$templateName]     = [
-            'class'   => $className,
-            'file'    => $codeFile,
-            'version' => Compiler::COMPILER_VERSION,
-            'deps'    => $compiled->dependencies,
-        ];
+        self::$files[$templateName]      = $file;
         unset($this->freshCheckedAt[$templateName]);
 
         return $className;
     }
 
     /**
-     * Atomically write a content-addressed file if it does not exist.
+     * Atomically write a compiled file unless it already contains these bytes.
      *
-     * Existing digest paths already contain the required content; rewriting them
-     * would discard shared OPcache entries. A temporary file and atomic rename
-     * prevent partial reads. New files are backdated past
-     * `opcache.file_update_protection` so OPcache can cache them immediately.
+     * A temporary file and an atomic rename prevent partial reads. New files are
+     * backdated past `opcache.file_update_protection` so OPcache can cache them
+     * immediately.
      */
     private function writeCodeFile(string $file, string $code): void
     {
+        \clearstatcache(true, $file);
+
+        // Identical output needs no rewrite, which would discard the shared OPcache entry.
+        if (\is_file($file) && @\file_get_contents($file) === $code) {
+            return;
+        }
+
         $dir = \dirname($file);
         if (!\is_dir($dir) && !@\mkdir($dir, 0755, true) && !\is_dir($dir)) {
             throw new \RuntimeException("Unable to create Clarity cache directory: {$dir}");
-        }
-
-        clearstatcache(true, $file);
-        if (\is_file($file)) {
-            return;
         }
 
         $tmp = $file . '.tmp.' . \getmypid();
         if (@\file_put_contents($tmp, $code, \LOCK_EX) === false) {
             @\unlink($tmp);
 
-            // Another worker may have won the race between is_file() and here.
-            clearstatcache(true, $file);
-            if (\is_file($file)) {
+            // Another worker may have written the same file concurrently.
+            \clearstatcache(true, $file);
+            if (\is_file($file) && @\file_get_contents($file) === $code) {
                 return;
             }
 
@@ -332,28 +332,30 @@ class Cache
 
         if (!@\rename($tmp, $file)) {
             @\unlink($tmp);
-            clearstatcache(true, $file);
-            if (\is_file($file)) {
+            \clearstatcache(true, $file);
+            if (\is_file($file) && @\file_get_contents($file) === $code) {
                 return;
             }
 
             throw new \RuntimeException("Unable to move Clarity cache file into place: {$file}");
         }
 
-        clearstatcache(true, $file);
-        @\touch($file, \time() - $this->opcacheProtectionWindow() - 1);
-        clearstatcache(true, $file);
+        \clearstatcache(true, $file);
+
+        // Backdate the file past OPcache's update-protection window so it can be
+        // cached immediately.
+        @\touch($file, \time() - self::opcacheProtectionWindow() - 1);
+        \clearstatcache(true, $file);
+
+        if (\function_exists('opcache_invalidate')) {
+            @\opcache_invalidate($file, true);
+        }
     }
 
     /**
-     * Seconds OPcache refuses to cache a file for, after it is written.
-     *
-     * `opcache.file_update_protection` defaults to 2.  A file younger than that
-     * is compiled but deliberately not cached, so a content-addressed file
-     * written on the request that needed it would be recompiled by every worker
-     * until the window passed.
+     * OPcache update-protection interval in seconds.
      */
-    private function opcacheProtectionWindow(): int
+    private static function opcacheProtectionWindow(): int
     {
         $value = @\ini_get('opcache.file_update_protection');
 
@@ -361,347 +363,60 @@ class Cache
     }
 
     /**
-     * The pointer file for a template: which content-addressed code file is
-     * currently live.
+     * Return the cache file path for a template.
      *
-     * Kept at the historical path (`<bucket>/<hash>.php`) so existing
-     * deployments and `cache:clear` need no changes, but the file no longer
-     * holds PHP: it is a serialized array read with `file_get_contents()` and
-     * `unserialize()`, so a template cache hit never `include`s anything. A
-     * file written by an older Clarity version holds a compiled class
-     * definition instead; {@see readPointerFile()} rejects it as "no pointer"
-     * and the template is simply recompiled.
+     * The first two hash characters select one of up to 256 subdirectories.
      */
     public function cacheFilePath(string $templateName): string
     {
-        return $this->pointerPath($templateName);
-    }
-
-    /**
-     * Path of the content-addressed code file for a compiled template.
-     *
-     * The digest comes from the generated class name, which is itself derived
-     * from the emitted source, so the path is a pure function of the file's
-     * content.  A path can therefore never need rewriting: different content is a
-     * different path.
-     */
-    public function codeFilePath(string $templateName, string $className): string
-    {
-        $digest = \substr($className, \strrpos($className, '_') + 1);
-        $hash   = self::templateHash($templateName);
-
-        return $this->path . \DIRECTORY_SEPARATOR . \substr($hash, 0, 2)
-            . \DIRECTORY_SEPARATOR . $hash . '-' . $digest . '.php';
-    }
-
-    /** Path of the pointer file (one per logical template name). */
-    private function pointerPath(string $templateName): string
-    {
         $hash = self::templateHash($templateName);
 
-        return $this->path . \DIRECTORY_SEPARATOR . \substr($hash, 0, 2) . \DIRECTORY_SEPARATOR . $hash . '.ptr';
+        return $this->path . \DIRECTORY_SEPARATOR . \substr($hash, 0, 2)
+            . \DIRECTORY_SEPARATOR . $hash . '.php';
     }
 
     /**
-     * Install APCu based cache that sits in front of the pointer files.
-     *
-     * @param bool $enabled Whether to enable the pointer cache.
-     */
-    public function usePointerCache(bool $enabled = true): static
-    {
-        if (!$enabled || !PointerCache::isAvailable()) {
-            $this->pointerCache = null;
-            $this->freshCheckedAt = [];
-            return $this;
-        }
-
-        $cache = new PointerCache($this->path);
-        $this->pointerCache = $cache;
-        $this->freshCheckedAt = [];
-
-        return $this;
-    }
-
-    /**
-     * Whether an in-memory layer is installed AND able to store anything.
-     *
-     * A configured-but-unusable backend (APCu compiled out, or `apc.enable_cli=0`
-     * under CLI) reports false, because it cannot save a single read. Reporting
-     * "enabled" there would hide a configuration mistake behind behaviour that
-     * looks identical to working.
-     */
-    public function hasPointerCache(): bool
-    {
-        return $this->pointerCache !== null;
-    }
-
-    /**
-     * Read the pointer for a template.
-     *
-     * The body's path is NOT stored: it is derived from (template name, class) by
-     * {@see codeFilePath()}, so recording it would bake an absolute path into the
-     * cache and stop the file being valid when the directory moved.
-     *
-     * @return array{class: string, file: string, version: int, deps: array<string, int|string>}|null
-     *         Null when absent, unreadable, legacy, or pointing at a missing body.
-     */
-    private function readPointer(string $templateName): ?array
-    {
-        if (isset(self::$loaded[$templateName])) {
-            return self::$loaded[$templateName];
-        }
-
-        $pointer = $this->pointerCache?->get($templateName)
-            ?? $this->readPointerFile($templateName);
-
-        if ($pointer === null) {
-            return null;
-        }
-
-        // A miss in the memory layer repopulates it from the file, which is the
-        // only durable record.
-        if ($this->pointerCache !== null) {
-            $this->pointerCache->put($templateName, $pointer);
-        }
-
-        $file = $this->codeFilePath($templateName, $pointer['class']);
-
-        // A pointer whose body is gone is not usable. Reporting it as a miss makes
-        // the caller recompile, which rewrites both files.
-        \clearstatcache(true, $file);
-        if (!\is_file($file)) {
-            return null;
-        }
-
-        return self::$loaded[$templateName] = [
-            'class'   => $pointer['class'],
-            'file'    => $file,
-            'version' => $pointer['version'],
-            'deps'    => $pointer['deps'],
-        ];
-    }
-
-    /**
-     * Require a content-addressed code file and register the result.
-     *
-     * Skips the `require` when the class is already declared in this process,
-     * which is the stampede case: many workers of the same master converge on
-     * one digest.
-     *
-     * @param array<string, int|string> $deps
-     * @return class-string|null
-     */
-    private function requireCodeFile(
-        string $templateName,
-        string $className,
-        string $file,
-        int $version,
-        array $deps,
-    ): ?string {
-        if (!\is_file($file)) {
-            unset($this->freshCheckedAt[$templateName]);
-            return null;
-        }
-
-        if (!\class_exists($className, false)) {
-            require $file;
-        }
-
-        if (!\class_exists($className, false)) {
-            return null;
-        }
-
-        self::$classNames[$templateName] = $className;
-        self::$loaded[$templateName]     = [
-            'class'   => $className,
-            'file'    => $file,
-            'version' => $version,
-            'deps'    => $deps,
-        ];
-
-        return $className;
-    }
-
-    /**
-     * Read and validate the pointer file.
-     *
-     * FORMAT. `serialize()` of a small array, chosen on measurement: read+decode
-     * is 39.3 us against 47.0 us for JSON on a 12-dependency pointer, it is fastest
-     * at every size tested, and it round-trips bytes `json_encode()` rejects. It is
-     * also ASCII and greppable.
-     *
-     * The record holds the class name, the compiler version and the dependency
-     * revisions — NOT the body path, which is derived from (template, class). It
-     * carries no timestamp: freshness comes from the dependency revisions, not
-     * from a clock, so an unchanged template cannot look stale.
-     *
-     * `allowed_classes => false` makes a tampered payload arrive as
-     * `__PHP_Incomplete_Class` instead of being instantiated, and the shape check
-     * then rejects it. The pointer is written here, but it lives in a directory
-     * other processes can write to, so it is treated as untrusted input.
-     *
-     * @return array{class: string, version: int, deps: array<string, int|string>}|null
-     */
-    private function readPointerFile(string $templateName): ?array
-    {
-        $file = $this->pointerPath($templateName);
-
-        // The stat cache survives across requests in a long-lived worker, so an
-        // `is_file()` that answered "yes" before the directory was wiped keeps
-        // answering "yes". Without clearing it, the guard below would pass and the
-        // read would emit E_WARNING — which the render path's error handler maps to
-        // a template line, reporting a missing pointer as a template diagnostic.
-        \clearstatcache(true, $file);
-
-        if (!\is_file($file)) {
-            return null;
-        }
-
-        $raw = @\file_get_contents($file);
-        if (!\is_string($raw) || $raw === '') {
-            return null;
-        }
-
-        try {
-            $data = @\unserialize($raw, ['allowed_classes' => false]);
-        } catch (\Throwable) {
-            return null;
-        }
-
-        if (!\is_array($data) || ($data['format'] ?? null) !== self::POINTER_FORMAT) {
-            return null;
-        }
-
-        $class   = $data['class'] ?? null;
-        $version = $data['version'] ?? null;
-        $deps    = $data['deps'] ?? null;
-
-        if (!\is_string($class) || $class === '' || !\is_int($version) || !\is_array($deps)) {
-            return null;
-        }
-
-        foreach ($deps as $name => $revision) {
-            if (!\is_string($name) || (!\is_int($revision) && !\is_string($revision))) {
-                return null;
-            }
-        }
-
-        return ['class' => $class, 'version' => $version, 'deps' => $deps];
-    }
-
-    /**
-     * Publish the pointer file, atomically — but only when it actually changed.
-     *
-     * A rewrite is pure cost, and the common case is a recompile that changed
-     * nothing (a `revalidateFreq` miss, a dependency revision that did not alter
-     * the emitted source, or a stampede converging on an existing digest). The
-     * comparison is against the file's ACTUAL bytes: a remembered digest would
-     * only prove "we last intended to write this", so a pointer damaged out of
-     * band would match it and never be repaired.
-     *
-     * The write is temp-file + atomic rename, so a concurrent reader never sees a
-     * partial record. It is NOT an OPcache concern any more: the pointer is data,
-     * not code, so there is nothing to invalidate and no op_array to discard.
-     */
-    private function writePointer(string $templateName, string $className, array $deps): void
-    {
-        $raw = \serialize([
-            'format'  => self::POINTER_FORMAT,
-            'class'   => $className,
-            'version' => Compiler::COMPILER_VERSION,
-            'deps'    => $deps,
-        ]);
-
-        $file = $this->pointerPath($templateName);
-
-        $this->pointerCache?->put($templateName, [
-            'class'   => $className,
-            'version' => Compiler::COMPILER_VERSION,
-            'deps'    => $deps,
-        ]);
-
-        \clearstatcache(true, $file);
-        if (\is_file($file) && @\file_get_contents($file) === $raw) {
-            return;
-        }
-
-        $dir = \dirname($file);
-        if (!\is_dir($dir) && !@\mkdir($dir, 0755, true) && !\is_dir($dir)) {
-            throw new \RuntimeException("Unable to create Clarity cache directory: {$dir}");
-        }
-
-        $tmp = $file . '.tmp.' . \getmypid();
-        if (@\file_put_contents($tmp, $raw, \LOCK_EX) === false) {
-            @\unlink($tmp);
-            throw new \RuntimeException("Unable to write Clarity pointer: {$file}");
-        }
-
-        if (!@\rename($tmp, $file)) {
-            @\unlink($tmp);
-            throw new \RuntimeException("Unable to move Clarity pointer into place: {$file}");
-        }
-
-        \clearstatcache(true, $file);
-    }
-
-    /**
-     * Delete the cached file for the given template name (if it exists) and
-     * remove it from the in-process registry.
-     *
-     * Only the POINTER is removed.  The content-addressed code file is left in
-     * place: it may still be referenced by a template whose source has not
-     * changed, and {@see prune()} collects unreferenced digests.  Deleting it
-     * here would also mean invalidating an op_array that other workers share,
-     * which is the cost this layout exists to avoid.
+     * Delete a template's cache file and clear its in-process mappings.
      */
     public function invalidate(string $templateName): void
     {
         unset($this->freshCheckedAt[$templateName]);
 
-        // Evict from the shared segment before the file goes, and via the STATIC
-        // path: this method is routinely called by an instance that never installed
-        // a layer (a CLI task, another SAPI), where `$this->pointerCache` is null. The
-        // entry is not owned by an instance anyway — it lives in a segment every
-        // worker shares — so a no-op here left a deleted pointer alive in APCu, and
-        // the next process to read it resurrected it. See PointerCache's docblock.
-        PointerCache::evict($this->path, $templateName);
+        $file = $this->cacheFilePath($templateName);
 
-        $file = $this->pointerPath($templateName);
+        // Clear cached file metadata, which may be stale in a long-lived worker.
         \clearstatcache(true, $file);
+
         if (\is_file($file)) {
+            if (\function_exists('opcache_invalidate')) {
+                @\opcache_invalidate($file, true);
+            }
             @\unlink($file);
             \clearstatcache(true, $file);
         }
 
-        unset(self::$classNames[$templateName], self::$loaded[$templateName]);
+        unset(self::$classNames[$templateName], self::$files[$templateName]);
     }
 
     /**
-     * Delete all cached files in the cache directory and clear the in-process
-     * registry so stale class names do not prevent recompilation.
-     *
-     * The APCu namespace for this directory goes with them. It has to: `flush()`
-     * deletes every pointer file, so any surviving entry names a file that no longer
-     * exists, and the next read would resurrect it. This is deliberately done before
-     * the early return on a missing directory — an entry can outlive the directory it
-     * was namespaced to.
+     * Delete cached files and clear per-template in-process mappings.
      */
     public function flush(): void
     {
-        PointerCache::evictDirectory($this->path);
-
         self::$classNames     = [];
-        self::$loaded         = [];
+        self::$files          = [];
         $this->freshCheckedAt = [];
 
         if (!is_dir($this->path)) {
             return;
         }
+
         $hasOpcache = \function_exists('opcache_invalidate');
         $iter       = new \RecursiveIteratorIterator(
             new \RecursiveDirectoryIterator($this->path, \FilesystemIterator::SKIP_DOTS),
             \RecursiveIteratorIterator::CHILD_FIRST
         );
+
         foreach ($iter as $file) {
             if ($file->isDir()) {
                 \rmdir($file->getPathname());
@@ -716,174 +431,10 @@ class Cache
         }
     }
 
-    /**
-     * Delete cache files that nothing references any more.
-     *
-     * Three kinds, deliberately separate because each is recognised differently:
-     *
-     *  1. **Superseded bodies** — `<hash>-<digest>.php` that no pointer names.
-     *     Content addressing makes every recompile that changed something write a
-     *     new file, so these accumulate.
-     *  2. **Files from the previous layout** — `<hash(name)>.php`, which declared
-     *     their class and returned its name. Every deployment predating pointers
-     *     has these. Nothing in the new code looks at that path and no other rule
-     *     here matches its shape, so without an explicit case they leak forever.
-     *  3. **Pointers with no body** — the template recompiles over them, so they
-     *     are left alone rather than deleted. Kept for the comment below because it
-     *     is the one thing that looks like it should be cleaned and should not.
-     *
-     * Nothing needs to happen immediately: an unreferenced file is inert, and
-     * deleting one mid-flight could invalidate an op_array a worker is about to
-     * require. This therefore runs as a maintenance task (`cache:prune`).
-     *
-     * Deliberately conservative otherwise: a body is removed only when its name
-     * matches the `<hash>-<digest>.php` shape AND no live pointer names it.
-     * Anything unrecognised is left alone.
-     *
-     * @param int $olderThanSeconds Only remove files older than this. 0 = any age.
-     * @return array{removed: int, kept: int, legacy: int}
-     */
-    public function prune(int $olderThanSeconds = 0): array
-    {
-        if (!\is_dir($this->path)) {
-            return ['removed' => 0, 'kept' => 0, 'legacy' => 0];
-        }
-
-        $cutoff     = $olderThanSeconds > 0 ? \time() - $olderThanSeconds : null;
-        $removed    = 0;
-        $kept       = 0;
-        $legacy     = 0;
-        $referenced = [];
-
-        foreach (new \DirectoryIterator($this->path) as $bucket) {
-            if ($bucket->isDot() || !$bucket->isDir()) {
-                continue;
-            }
-
-            foreach (new \DirectoryIterator($bucket->getPathname()) as $entry) {
-                if ($entry->isDot() || !$entry->isFile() || !\str_ends_with($entry->getFilename(), '.ptr')) {
-                    continue;
-                }
-
-                $hash = \substr($entry->getFilename(), 0, -4);
-
-                $raw  = @\file_get_contents($entry->getPathname());
-                $data = \is_string($raw) && $raw !== ''
-                    ? @\unserialize($raw, ['allowed_classes' => false])
-                    : null;
-
-                if (!\is_array($data) || !\is_string($data['class'] ?? null)) {
-                    continue; // unreadable: the template recompiles over it
-                }
-
-                $digest = \substr($data['class'], \strrpos($data['class'], '_') + 1);
-                $referenced[$hash . '-' . $digest . '.php'] = true;
-            }
-        }
-
-        // COMPILED FILES FROM THE PREVIOUS LAYOUT. Before pointers existed, a
-        // template was one file at `<hash(name)>.php` that declared its class and
-        // returned the name. Every existing deployment has these, and the new code
-        // never looks at that path (it looks for `<hash>.ptr` and
-        // `<hash>-<digest>.php`), so they are dead weight that no other rule here
-        // would ever match. Removed by path shape, and only when no pointer of the
-        // same name is live.
-        foreach (new \DirectoryIterator($this->path) as $bucket) {
-            if ($bucket->isDot() || !$bucket->isDir()) {
-                continue;
-            }
-
-            foreach (new \DirectoryIterator($bucket->getPathname()) as $entry) {
-                if ($entry->isDot() || !$entry->isFile()) {
-                    continue;
-                }
-
-                $name = $entry->getFilename();
-                if (\preg_match('/^[0-9a-f]{32}\.php$/', $name) !== 1) {
-                    continue; // not the legacy single-file shape
-                }
-
-                $hash = \substr($name, 0, -4);
-
-                // The guard is a pointer at the SAME hash, which means a template
-                // whose name hashes there is live. Built from the hash directly:
-                // pointerPath() takes a template NAME and would hash it again.
-                $live = \is_file($bucket->getPathname() . \DIRECTORY_SEPARATOR . $hash . '.ptr');
-
-                if ($live) {
-                    continue;
-                }
-
-                if ($cutoff !== null && $entry->getMTime() > $cutoff) {
-                    $kept++;
-                    continue;
-                }
-
-                $path = $entry->getPathname();
-                if (\function_exists('opcache_invalidate')) {
-                    @\opcache_invalidate($path, true);
-                }
-                if (@\unlink($path)) {
-                    $legacy++;
-                }
-            }
-        }
-
-        foreach (new \DirectoryIterator($this->path) as $bucket) {
-            if ($bucket->isDot() || !$bucket->isDir()) {
-                continue;
-            }
-
-            foreach (new \DirectoryIterator($bucket->getPathname()) as $entry) {
-                if ($entry->isDot() || !$entry->isFile()) {
-                    continue;
-                }
-
-                $name = $entry->getFilename();
-                if (\preg_match('/^[0-9a-f]{32}-[0-9a-f]+\.php$/', $name) !== 1) {
-                    continue;
-                }
-
-                if (isset($referenced[$name])) {
-                    $kept++;
-                    continue;
-                }
-
-                if ($cutoff !== null && $entry->getMTime() > $cutoff) {
-                    $kept++;
-                    continue;
-                }
-
-                $path = $entry->getPathname();
-                if (\function_exists('opcache_invalidate')) {
-                    @\opcache_invalidate($path, true);
-                }
-                if (@\unlink($path)) {
-                    $removed++;
-                }
-            }
-        }
-
-        return ['removed' => $removed, 'kept' => $kept, 'legacy' => $legacy];
-    }
-
     // -------------------------------------------------------------------------
 
     /**
-     * Return the base class-name prefix for a template name.
-     *
-     * The full class name appends a digest of the emitted source, so it is
-     * stable for unchanged source and different for changed source.  Use
-     * {@see getLoadedClassName()} for the name that is actually live.
-     */
-    public function classNameFor(string $templateName): string
-    {
-        return '__Clarity_' . self::templateHash($templateName);
-    }
-
-    /**
-     * Return the class name that is currently live in this process for the
-     * given template name, or null if the template has not been loaded yet.
+     * Return the loaded class name for a template, or null if it is not loaded.
      */
     public function getLoadedClassName(string $templateName): ?string
     {
@@ -891,16 +442,29 @@ class Cache
     }
 
     /**
-     * Physical path of the code file that is live for a template, or null.
+     * Return the loaded compiled file path for a template, or null.
      *
-     * Error mapping compares a throwable's origin file against this: the compiled
-     * body lives in a content-addressed file, not at {@see cacheFilePath()}
-     * (which now holds only the pointer).
+     * Used to map errors to their template source.
      */
     public function getLoadedCodeFile(string $templateName): ?string
     {
-        $loaded = $this->readPointer($templateName);
+        return self::$files[$templateName] ?? null;
+    }
 
-        return $loaded['file'] ?? null;
+    /**
+     * Return the loaded class for a template, loading it if necessary.
+     *
+     * Kept separate from {@see load()} so freshness checks can inspect a class
+     * without requiring a file that may be rejected.
+     *
+     * @return class-string|null
+     */
+    private function loadedClassName(string $templateName): ?string
+    {
+        if (isset(self::$classNames[$templateName])) {
+            return self::$classNames[$templateName];
+        }
+
+        return $this->load($templateName);
     }
 }

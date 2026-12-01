@@ -397,6 +397,48 @@ class SecurityErrorMappingTest extends BaseTestCase
     }
 
     /**
+     * A diagnostic raised by a class declared from a DIFFERENT cache directory must
+     * still be mapped, not handed to the application handler.
+     *
+     * The compiled file's location is not derivable from the template name alone
+     * when two engines disagree about the cache directory — the live class was
+     * declared from the first, so the error handler has to ask the class, not the
+     * configured path.
+     */
+    public function testDiagnosticMapsWhenTheClassCameFromAnotherCacheDirectory(): void
+    {
+        $base = sys_get_temp_dir() . DIRECTORY_SEPARATOR . 'clarity_diag_dirs_' . getmypid();
+        $dirA = $base . DIRECTORY_SEPARATOR . 'a';
+        $dirB = $base . DIRECTORY_SEPARATOR . 'b';
+        @mkdir($dirA, 0755, true);
+        @mkdir($dirB, 0755, true);
+
+        self::tpl('foreign_diag', '{{ nope }}');
+
+        $engineA = new \Clarity\ClarityEngine();
+        $engineA->setViewPath(TestEnvironment::viewDir())->setCachePath($dirA);
+
+        try {
+            $engineA->renderPartial('foreign_diag', []);
+            $this->fail('Expected ClarityException was not thrown');
+        } catch (ClarityException) {
+            // The first render compiles into $dirA and declares the class.
+        }
+
+        $engineB = new \Clarity\ClarityEngine();
+        $engineB->setViewPath(TestEnvironment::viewDir())->setCachePath($dirB);
+
+        try {
+            $engineB->renderPartial('foreign_diag', []);
+            $this->fail('The diagnostic must be mapped, not silently swallowed');
+        } catch (ClarityException $e) {
+            $this->assertSame('foreign_diag', $e->templateName);
+            $this->assertSame(1, $e->templateLine);
+        }
+
+        $this->removeDir($base);
+    }
+    /**
      * An error inside an INCLUDED template must carry the included file's own
      * path, not the host's.  This is what the parallel `$sourcePaths` list on the
      * compiled class buys: the source map names the included template, and the
