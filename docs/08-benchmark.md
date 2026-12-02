@@ -7,6 +7,42 @@ How Clarity compares with the other popular PHP template engines, across four re
 <!-- view-engine:begin -->
 Every engine renders the same template shape, in the same session — a difference between two engines is the engines, a difference between two sections is the work the page does. Compare engines WITHIN a shape; a ranking read across sections ranks the pages, not the engines.
 
+## Scalars
+
+What the page renders, and so what these figures are the cost of: a layout, an included partial, a loop over scalars with a filter, and a nested loop inside it.
+
+### Time per render — Scalars
+
+![Time per render — Scalars](images/benchmarks/sample-render-time.svg)
+
+Dot: median render · caps: fastest observation and p95 · multiplier: median ÷ the fastest median.
+
+### First render — Scalars
+
+![First render — Scalars](images/benchmarks/sample-warm-cost.svg)
+
+The one-off cost of the first request after a deploy: engine boot, template compile, cache write and one render. Measured once per engine, each in its own fresh process; OPcache is on but its CLI segment is per-process, so the engine source is compiled there too.
+
+### Memory per run — Scalars
+
+![Memory per run — Scalars](images/benchmarks/sample-memory.svg)
+
+Reads the PHP heap. Left cap: what the engine costs to have loaded, nothing rendered. Dot: what a whole run still holds, after a gc pass — memory_get_usage(false) after a whole run of iterations_per_run renders in a fresh process, gc_collect_cycles() called first. Right cap: the run's high-water mark. Memory probe: a fresh process with opcache.enable_cli=1 but a per-process CLI segment, so engine source is compiled in that process. Every reading is deterministic, so this is not a spread of repeats.
+
+### Results — Scalars
+
+Generated from the same rows the charts are drawn from. Rows are ordered by median, fastest first.
+
+| Engine | First render (ms) | Mean (ms) | Median (ms) | Min (ms) | p95 (ms) | Retained (MB) | Peak (MB) |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Clarity | 25.747 | 0.355 | 0.345 | 0.326 | 0.405 | 2.28 | 2.68 |
+| Native | 1.605 | 0.406 | 0.394 | 0.372 | 0.466 | 1.61 | 2.15 |
+| Plates | 3.643 | 0.436 | 0.423 | 0.400 | 0.502 | 1.68 | 2.57 |
+| Stempler | 58.702 | 0.438 | 0.425 | 0.400 | 0.503 | 2.42 | 2.84 |
+| Latte | 85.970 | 0.626 | 0.603 | 0.577 | 0.719 | 2.88 | 8.56 |
+| Blade | 39.701 | 0.665 | 0.644 | 0.609 | 0.764 | 3.01 | 3.49 |
+| Twig | 65.207 | 1.066 | 1.035 | 0.986 | 1.224 | 2.93 | 3.62 |
+
 ## Mixed
 
 What the page renders, and so what these figures are the cost of: the heavy page: 20 flat variables each read twice (as text and as a data-value attribute) plus 20 rows of six fields each, over 40 flat variable accesses per render and 1440 in total at 200 items, with every value HTML-special so the escape path does real work in both the body and an attribute context.
@@ -35,13 +71,13 @@ Generated from the same rows the charts are drawn from. Rows are ordered by medi
 
 | Engine | First render (ms) | Mean (ms) | Median (ms) | Min (ms) | p95 (ms) | Retained (MB) | Peak (MB) |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| Native | 1.735 | 0.311 | 0.304 | 0.290 | 0.351 | 1.73 | 2.79 |
-| Clarity | 34.071 | 0.312 | 0.304 | 0.290 | 0.352 | 2.43 | 3.19 |
-| Stempler | 80.558 | 0.332 | 0.324 | 0.309 | 0.373 | 2.59 | 3.26 |
-| Plates | 4.852 | 0.349 | 0.340 | 0.320 | 0.393 | 1.80 | 2.65 |
-| Latte | 116.467 | 0.454 | 0.438 | 0.416 | 0.515 | 3.02 | 11.15 |
-| Blade | 39.354 | 0.562 | 0.552 | 0.514 | 0.632 | 3.13 | 3.46 |
-| Twig | 93.544 | 0.626 | 0.609 | 0.583 | 0.704 | 3.09 | 4.75 |
+| Clarity | 40.999 | 0.279 | 0.271 | 0.256 | 0.319 | 2.40 | 3.82 |
+| Native | 1.720 | 0.313 | 0.305 | 0.289 | 0.355 | 1.73 | 2.79 |
+| Stempler | 83.909 | 0.335 | 0.326 | 0.308 | 0.383 | 2.59 | 3.26 |
+| Plates | 4.826 | 0.352 | 0.342 | 0.320 | 0.401 | 1.80 | 2.65 |
+| Latte | 120.259 | 0.456 | 0.439 | 0.416 | 0.519 | 3.02 | 11.15 |
+| Blade | 39.373 | 0.568 | 0.557 | 0.514 | 0.648 | 3.13 | 3.46 |
+| Twig | 91.195 | 0.631 | 0.612 | 0.581 | 0.721 | 3.09 | 4.75 |
 
 ## Objects
 
@@ -71,13 +107,13 @@ Generated from the same rows the charts are drawn from. Rows are ordered by medi
 
 | Engine | First render (ms) | Mean (ms) | Median (ms) | Min (ms) | p95 (ms) | Retained (MB) | Peak (MB) |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| Clarity | 24.994 | 0.101 | 0.097 | 0.093 | 0.120 | 2.31 | 2.71 |
-| Native | 1.217 | 0.106 | 0.100 | 0.096 | 0.128 | 1.64 | 2.15 |
-| Plates | 3.647 | 0.116 | 0.109 | 0.105 | 0.142 | 1.70 | 2.15 |
-| Stempler | 65.374 | 0.120 | 0.115 | 0.109 | 0.141 | 2.46 | 2.88 |
-| Latte | 95.730 | 0.246 | 0.236 | 0.226 | 0.283 | 2.91 | 8.33 |
-| Blade | 38.039 | 0.264 | 0.256 | 0.242 | 0.307 | 3.03 | 3.34 |
-| Twig | 66.078 | 0.416 | 0.405 | 0.382 | 0.479 | 2.99 | 3.26 |
+| Clarity | 26.301 | 0.084 | 0.080 | 0.077 | 0.103 | 2.30 | 2.78 |
+| Native | 1.329 | 0.105 | 0.100 | 0.096 | 0.126 | 1.64 | 2.15 |
+| Plates | 3.671 | 0.114 | 0.109 | 0.105 | 0.137 | 1.70 | 2.15 |
+| Stempler | 66.292 | 0.121 | 0.115 | 0.109 | 0.147 | 2.46 | 2.88 |
+| Latte | 100.531 | 0.248 | 0.238 | 0.225 | 0.289 | 2.91 | 8.33 |
+| Blade | 38.910 | 0.266 | 0.257 | 0.243 | 0.313 | 3.03 | 3.34 |
+| Twig | 67.376 | 0.417 | 0.403 | 0.380 | 0.486 | 2.99 | 3.26 |
 
 ## What the columns are
 
@@ -94,9 +130,9 @@ A few percent is a tie, not a win: it is within a single engine's own run-to-run
 
 **Method** — Steady-state timings: the render loop for each (engine, page) cell runs in its own fresh process against a warm cache: one untimed warm-up render, then runs x iterations-per-run timed renders. No order: each (engine, page) cell is measured in its own process, so measurement order cannot affect a cell. The first render was measured as one render in a fresh process with a cold template cache: engine class loading, template compile, cache write and one render.
 
-**Engines** — Clarity dev-main (v0.4.2) · NativeEngine (Azera) dev-main (v0.4.1-5-gf9b2de0) · Plates 3.6.0 · Blade 12.69.2 · Twig 3.27.0 · Stempler 3.17.2 · Latte 3.1.6
+**Engines** — Clarity dev-main (v0.7.0) · NativeEngine (Azera) dev-main (v0.7.0) · Plates 3.6.0 · Blade 12.69.2 · Twig 3.27.0 · Stempler 3.17.2 · Latte 3.1.6
 
-_Measured 2026-11-12T15:15:49+00:00_
+_Measured 2026-12-02T05:50:38+00:00_
 
 The full published report, including the headline page: <https://sailantis.github.io/azera-competition/benchmarks/view-engine.html>
 <!-- view-engine:end -->
