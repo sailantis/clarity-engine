@@ -7,7 +7,7 @@ namespace Clarity\Template;
  * Carries three pieces of information:
  *  - **revision**: a cheap-to-obtain opaque scalar used for cache invalidation.
  *    File-based loaders use the unix mtime (int); memory-based loaders use an
- *    fnv1a64 hash of the source string.
+ *    xxh3 hash of the source string.
  *  - **codeLoader**: a closure that fetches the actual source code only when
  *    the engine determines that compilation is necessary. On warm cache paths
  *    (cache is still fresh) getCode() is never called, avoiding unnecessary I/O.
@@ -18,7 +18,7 @@ final class TemplateSource
     /**
      * @param int|string  $revision   Opaque revision token used for cache invalidation.
      *                                int    → mtime from a file-based loader.
-     *                                string → hash('fnv1a64', $code) from a memory loader.
+     *                                string → hash('xxh3', $code) from a memory loader.
      * @param \Closure    $codeLoader Lazy loader returning the full raw template source string.
      * @param string|null $path       Physical file the source was read from, or null when
      *                                the loader has no file (e.g. ArrayLoader, StringLoader).

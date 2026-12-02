@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.7.0] - 2026-12-02
+
+Install with `composer require`. This **minor** release adds template syntax and
+public APIs; each removed API has a replacement noted below.
+
+Most templates need no changes. Two cases may behave differently: malformed or
+nested blocks now produce a located compile error, and directive-like text inside
+comments or string literals is treated as text, not template structure.
+
 ### Added
 
 - **Template control flow:** `{% break %}` and `{% continue %}` in loops, plus
@@ -34,11 +43,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - **Compiler construct stacks reset for each compile.** A failed template can no longer
   leave stale switch, autoescape, or caller state that causes the next template to fail.
-
 - **Pre-scans use scanned tags instead of regexes on raw source.** Comments and string
   literals containing `{% extends %}`, `{% macro %}`, `{% block %}`, or `{% parent %}`
   no longer affect structure or leak source-map markers into output.
-
 - **Template freshness checks clear PHP's stat and realpath caches,** so long-lived
   workers detect edits, including under symlinked roots.
 - **PHP tags handle `%}` inside string literals** and braces in PHP expressions; multiline
@@ -50,13 +57,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
-- **Template revision and policy digests use `xxh3` instead of `fnv1a64`.**
-- **Cache paths hash template names with `xxh128` instead of `md5`.** Existing entries
-  from 0.6.0 are recompiled once.
+- **Compiled templates moved to faster digest functions.** Template revisions and policy
+  digests use `xxh3` instead of `fnv1a64`, and cache paths use `xxh128` instead of `md5`.
+  A compiled class name now also carries the `xxh3` digest of its own emitted source, so
+  it is unique per compilation unit rather than per template name. Existing entries from
+  0.6.0 are recompiled once.
 - **`Cache::setPath()` resets in-process class and path registries,** preventing stale
   template resolutions when switching cache directories.
-- **Compiled class names include the emitted-source `xxh3` digest** alongside the
-  `xxh128` template hash.
 
 ### Removed
 
@@ -1428,7 +1435,8 @@ setSandboxMode(false) to let a PHP function of the same name be used.` The
   removed the documented-but-unimplemented `loop` object.
 - Removed a stale docblock reference to a `castToArray()` that no longer exists.
 
-[Unreleased]: https://github.com/sailantis/clarity-engine/compare/v0.6.0...HEAD
+[Unreleased]: https://github.com/sailantis/clarity-engine/compare/v0.7.0...HEAD
+[0.7.0]: https://github.com/sailantis/clarity-engine/releases/tag/v0.7.0
 [0.6.0]: https://github.com/sailantis/clarity-engine/releases/tag/v0.6.0
 [0.5.0]: https://github.com/sailantis/clarity-engine/releases/tag/v0.5.0
 [0.4.3]: https://github.com/sailantis/clarity-engine/releases/tag/v0.4.3

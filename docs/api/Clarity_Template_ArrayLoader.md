@@ -7,8 +7,8 @@ In-memory template loader backed by a plain PHP array.
 Suited to unit tests, generated templates, and small applications that define
 all templates in code rather than on the filesystem.
 
-The cache revision is the fnv1a64 hash of the source, computed via
-hash('fnv1a64', $code). The loader performs no file I/O.
+The cache revision is the xxh3 hash of the source, computed via
+hash('xxh3', $code). The loader performs no file I/O.
 
 ```php
 $loader = new ArrayLoader([

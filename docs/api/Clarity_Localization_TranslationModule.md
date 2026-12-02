@@ -65,7 +65,7 @@ Otherwise a `FileTranslationLoader` reads from `translations_path`, which
 must be an existing directory, or the constructor throws.
 
 Without `cache_path`, the loader caches under `sys_get_temp_dir()/clarity_translations`,
-in a subdirectory named by the MD5 hash of `translations_path`.
+in a subdirectory named by the xxh128 hash of `translations_path`.
 
 **Parameters**
 
