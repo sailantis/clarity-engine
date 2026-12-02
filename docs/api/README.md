@@ -45,6 +45,8 @@
 - [DirectiveSupportTrait](Clarity_Engine_Compiler_DirectiveSupportTrait.md) `Clarity\Engine\Compiler\DirectiveSupportTrait`
 - [InheritanceTrait](Clarity_Engine_Compiler_InheritanceTrait.md) `Clarity\Engine\Compiler\InheritanceTrait`
 - [PairedDirectiveTrait](Clarity_Engine_Compiler_PairedDirectiveTrait.md) `Clarity\Engine\Compiler\PairedDirectiveTrait`
+- [Tag](Clarity_Engine_Compiler_Tag.md) `Clarity\Engine\Compiler\Tag`
+- [TagMap](Clarity_Engine_Compiler_TagMap.md) `Clarity\Engine\Compiler\TagMap`
 
 ### `Clarity\Engine\Tokenizer`
 

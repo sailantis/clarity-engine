@@ -81,7 +81,30 @@ class Tokenizer
     public const KEY_CONTENT = 1;
     public const KEY_LINE = 2;
 
+    /**
+     * Half-open byte range of the segment in the source it was scanned from.
+     *
+     * Added for the pre-scan passes, which cut tags out of the source by byte
+     * range so the surviving text stays byte-identical and every later line
+     * number is unaffected. A TEXT segment that the scanner collapsed to a
+     * single space still reports its ORIGINAL extent here, so a slice never
+     * loses a newline the line arithmetic needs.
+     */
+    public const KEY_START = 3;
+    public const KEY_END = 4;
+
     private bool $autoEscape = true;
+
+    /**
+     * Value forced by an enclosing `{% autoescape %}` block, or null when no block
+     * is open.
+     *
+     * Separate from `$autoEscape` because that one is reset for every expression by
+     * `processExpression()` and toggled by the `raw` / `escape` markers. This is
+     * the block's decision, which must override the default and nothing else: an
+     * explicit `|> raw` still wins, and so does the `escapeHtml` policy rule.
+     */
+    private ?bool $autoEscapeOverride = null;
 
     /**
      * True while compiling an explicit `|> escape` marker in OUTPUT position.
@@ -402,6 +425,25 @@ class Tokenizer
     public function getPolicy(): Policy
     {
         return $this->policy;
+    }
+
+    /**
+     * Force automatic escaping on or off for the expressions compiled next, or
+     * return to the default with null.
+     *
+     * Called by the Compiler when entering and leaving an `{% autoescape %}` block.
+     * It only decides whether the AUTOMATIC wrapper is applied; `|> raw`,
+     * `|> escape` and the `escapeHtml` policy rule keep their own meaning.
+     */
+    public function setAutoEscapeOverride(?bool $enabled): void
+    {
+        $this->autoEscapeOverride = $enabled;
+    }
+
+    /** The current `{% autoescape %}` override, or null when no block is open. */
+    public function getAutoEscapeOverride(): ?bool
+    {
+        return $this->autoEscapeOverride;
     }
 
     /**

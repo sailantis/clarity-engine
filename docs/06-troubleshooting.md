@@ -509,6 +509,12 @@ $engine->render('page', ['items' => array_slice($millionRows, 0, 20)]);
 {% endfor %}
 ```
 
+If the message instead says **`Template nesting is too deep`**, the cause is
+different: the template nests more than 128 constructs (an `if` inside an `if`
+inside a `for` …), or a macro/include chain recurses. Split the template into
+includes or flatten the nesting. The error names the template and line, unlike a
+PHP `memory exhausted`, which points at a generated file.
+
 ---
 
 ## Encoding Issues

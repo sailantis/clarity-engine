@@ -1,0 +1,10 @@
+{
+    "code": null,
+    "output": null,
+    "error": {
+        "class": "Clarity\\ClarityException",
+        "message": "Unknown directive 'nosuchdirective'",
+        "templateName": "err.unknown-directive",
+        "templateLine": 1
+    }
+}

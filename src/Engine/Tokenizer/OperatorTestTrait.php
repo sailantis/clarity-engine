@@ -53,6 +53,19 @@ trait OperatorTestTrait
         'iterable'  => ['binary' => false, 'tolerates' => false, 'call' => 'iterable'],
         'even'      => ['binary' => false, 'tolerates' => false, 'call' => 'is_even'],
         'odd'       => ['binary' => false, 'tolerates' => false, 'call' => 'is_odd'],
+
+        // Type tests. Volt has `numeric` and `scalar`; Twig has the wider set below.
+        // Each is one PHP predicate, so they cost a line here and a line in the
+        // registry and nothing at render time beyond the call itself.
+        'numeric'   => ['binary' => false, 'tolerates' => false, 'call' => 'is_numeric'],
+        'scalar'    => ['binary' => false, 'tolerates' => false, 'call' => 'is_scalar'],
+        'string'    => ['binary' => false, 'tolerates' => false, 'call' => 'is_string'],
+        'integer'   => ['binary' => false, 'tolerates' => false, 'call' => 'is_integer'],
+        'float'     => ['binary' => false, 'tolerates' => false, 'call' => 'is_float'],
+        'boolean'   => ['binary' => false, 'tolerates' => false, 'call' => 'is_boolean'],
+        'array'     => ['binary' => false, 'tolerates' => false, 'call' => 'is_array'],
+        'object'    => ['binary' => false, 'tolerates' => false, 'call' => 'is_object'],
+        'callable'  => ['binary' => false, 'tolerates' => false, 'call' => 'is_callable'],
     ];
 
     /**

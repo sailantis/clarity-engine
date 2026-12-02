@@ -346,6 +346,30 @@ trait PairedDirectiveTrait
      */
     private function assertDirectiveStackClosed(): void
     {
+        // A `{% switch %}` / `{% autoescape %}` / `{% call %}…{% endcall %}` left
+        // open at the end of the body cannot be closed later — the closer would
+        // have to live in a separate compilation unit. Reported at its own opener
+        // line, like a custom paired directive.
+        if ($this->switchStack !== []) {
+            $entry = $this->switchStack[\array_key_last($this->switchStack)];
+
+            throw new ClarityException(
+                "Unclosed '{% switch %}' tag (opened on line " . $entry['tplLine'] . "): add '{% endswitch %}'."
+            );
+        }
+
+        if ($this->autoEscapeStack !== []) {
+            throw new ClarityException(
+                "Unclosed '{% autoescape %}' tag: add '{% endautoescape %}'."
+            );
+        }
+
+        if ($this->callerStack !== []) {
+            throw new ClarityException(
+                "Unclosed '{% call %}…{% endcall %}' block: add '{% endcall %}'."
+            );
+        }
+
         if ($this->directiveStack === []) {
             return;
         }

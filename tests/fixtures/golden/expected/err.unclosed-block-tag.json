@@ -1,0 +1,10 @@
+{
+    "code": null,
+    "output": null,
+    "error": {
+        "class": "Clarity\\ClarityException",
+        "message": "Unclosed block tag opened on template line 1: no matching '%}' before the end of the template.",
+        "templateName": "err.unclosed-block-tag",
+        "templateLine": 1
+    }
+}

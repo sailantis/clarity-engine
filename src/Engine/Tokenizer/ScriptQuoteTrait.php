@@ -196,14 +196,6 @@ trait ScriptQuoteTrait
     }
 
     /**
-     * Whether the expression being compiled is emitted as string content.
-     */
-    private function currentScriptQuoteInside(): bool
-    {
-        return $this->scriptInterpolationPosition() === ScriptInterpolationPosition::StringContent;
-    }
-
-    /**
      * Whether the current position is inside a `<script>` element.
      *
      * Falls back to the escaping context until a boundary has been seen, which is

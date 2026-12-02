@@ -13,9 +13,12 @@ Start with a restricted policy, then grant templates only the access they need
 - **Secure Sandbox** – No arbitrary PHP execution by default; templates are strictly sandboxed with controlled access
 - **Policy-Based Access** – Grant specific PHP features or enable full PHP access for trusted templates
 - **Expressive Syntax** – Clean, readable template syntax inspired by modern template engines
-- **Twig-Style Tests** – `in`, `is defined`, `starts with`, `matches`, `divisible by`, and more, with absence-tolerant `defined`/`null`/`empty`
+- **Twig-Style Tests** – `in`, `is defined`, `starts with`, `matches`, `divisible by`, `is numeric`, `is string` and more, with absence-tolerant `defined`/`null`/`empty`
 - **Whitespace Control** – `{%- … -%}` trims whitespace around a tag
-- **Loop Fallbacks** – `{% for %} … {% else %} … {% endfor %}` renders the `else` branch when the sequence is empty
+- **Loop Fallbacks** – `{% for %} … {% else %} … {% endfor %}` renders the `else` branch when the sequence is empty; `{% elsefor %}` is the unambiguous spelling
+- **Loop Control** – `{% break %}` and `{% continue %}`
+- **Multi-Way Branching** – `{% switch %}` / `{% case %}` / `{% default %}`
+- **Literal Blocks** – `{% verbatim %}…{% endverbatim %}` shows template syntax as text
 - **Template Inheritance** – Reusable layouts with `extends` and `blocks` for DRY template architecture
 - **Macros** – Define reusable template fragments with parameters and call them inline
 - **Extensible** — Custom filters, functions, inline filters, block directives, and loader plugins

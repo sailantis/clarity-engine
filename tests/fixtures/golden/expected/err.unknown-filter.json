@@ -1,0 +1,10 @@
+{
+    "code": null,
+    "output": null,
+    "error": {
+        "class": "Clarity\\ClarityException",
+        "message": "Filter 'nosuchfilter' is not registered, and this policy does not allow PHP function calls, so there is nothing for it to resolve to. Register it with addFilter(), or grant the 'phpFunctions' rule and add the name with allowFunctions().",
+        "templateName": "err.unknown-filter",
+        "templateLine": 1
+    }
+}

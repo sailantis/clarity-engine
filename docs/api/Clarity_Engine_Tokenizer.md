@@ -53,10 +53,12 @@ Named arguments
 - **KEY_TYPE** = `0`
 - **KEY_CONTENT** = `1`
 - **KEY_LINE** = `2`
+- **KEY_START** = `3`
+- **KEY_END** = `4`
 
 ## Public methods
 
-### setPrunedFunctions() · <small>[🗎](../../src/Engine/Tokenizer.php#L288)</small>
+### setPrunedFunctions() · <small>[🗎](../../src/Engine/Tokenizer.php#L311)</small>
 
 `public function setPrunedFunctions(array $names): void`
 
@@ -73,7 +75,7 @@ Named arguments
 
 ---
 
-### setContextInjectedFunctions() · <small>[🗎](../../src/Engine/Tokenizer.php#L294)</small>
+### setContextInjectedFunctions() · <small>[🗎](../../src/Engine/Tokenizer.php#L317)</small>
 
 `public function setContextInjectedFunctions(array $names): void`
 
@@ -90,7 +92,7 @@ Named arguments
 
 ---
 
-### setFilterProbes() · <small>[🗎](../../src/Engine/Tokenizer.php#L310)</small>
+### setFilterProbes() · <small>[🗎](../../src/Engine/Tokenizer.php#L333)</small>
 
 `public function setFilterProbes(array $names): void`
 
@@ -115,7 +117,7 @@ user-registered template function of the same name.
 
 ---
 
-### __construct() · <small>[🗎](../../src/Engine/Tokenizer.php#L339)</small>
+### __construct() · <small>[🗎](../../src/Engine/Tokenizer.php#L362)</small>
 
 `public function __construct(): mixed`
 
@@ -129,7 +131,7 @@ through `setPolicy()`.
 
 ---
 
-### processArgumentList() · <small>[🗎](../../src/Engine/Tokenizer.php#L366)</small>
+### processArgumentList() · <small>[🗎](../../src/Engine/Tokenizer.php#L389)</small>
 
 `public function processArgumentList(string $rest): array`
 
@@ -168,7 +170,7 @@ an array or object literal.
 
 ---
 
-### setPolicy() · <small>[🗎](../../src/Engine/Tokenizer.php#L391)</small>
+### setPolicy() · <small>[🗎](../../src/Engine/Tokenizer.php#L414)</small>
 
 `public function setPolicy(Clarity\Engine\Policy $policy): void`
 
@@ -191,7 +193,7 @@ the policy are not seen until setPolicy() is called again.
 
 ---
 
-### getPolicy() · <small>[🗎](../../src/Engine/Tokenizer.php#L402)</small>
+### getPolicy() · <small>[🗎](../../src/Engine/Tokenizer.php#L425)</small>
 
 `public function getPolicy(): Clarity\Engine\Policy`
 
@@ -202,7 +204,44 @@ the policy are not seen until setPolicy() is called again.
 
 ---
 
-### setLocalRoots() · <small>[🗎](../../src/Engine/Tokenizer.php#L422)</small>
+### setAutoEscapeOverride() · <small>[🗎](../../src/Engine/Tokenizer.php#L438)</small>
+
+`public function setAutoEscapeOverride(bool|null $enabled): void`
+
+Force automatic escaping on or off for the expressions compiled next, or
+return to the default with null.
+
+Called by the Compiler when entering and leaving an `{% autoescape %}` block.
+It only decides whether the AUTOMATIC wrapper is applied; `|> raw`,
+`|> escape` and the `escapeHtml` policy rule keep their own meaning.
+
+**Parameters**
+
+| Name | Type | Default | Description |
+|---|---|---|---|
+| `$enabled` | bool\|null | - |  |
+
+**Return value**
+
+- Type: `void`
+
+
+---
+
+### getAutoEscapeOverride() · <small>[🗎](../../src/Engine/Tokenizer.php#L444)</small>
+
+`public function getAutoEscapeOverride(): bool|null`
+
+The current `{% autoescape %}` override, or null when no block is open.
+
+**Return value**
+
+- Type: `bool`|`null`
+
+
+---
+
+### setLocalRoots() · <small>[🗎](../../src/Engine/Tokenizer.php#L464)</small>
 
 `public function setLocalRoots(bool $enabled): void`
 
@@ -224,7 +263,7 @@ compiler that seeds no locals never emits a local read.
 
 ---
 
-### setRegistry() · <small>[🗎](../../src/Engine/Tokenizer.php#L441)</small>
+### setRegistry() · <small>[🗎](../../src/Engine/Tokenizer.php#L483)</small>
 
 `public function setRegistry(Clarity\Engine\Registry $registry): void`
 
@@ -241,7 +280,7 @@ compiler that seeds no locals never emits a local read.
 
 ---
 
-### setLocalVars() · <small>[🗎](../../src/Engine/Tokenizer.php#L455)</small>
+### setLocalVars() · <small>[🗎](../../src/Engine/Tokenizer.php#L497)</small>
 
 `public function setLocalVars(array $localVars): void`
 
@@ -264,7 +303,7 @@ variable resolution inside the loop uses direct PHP local variables
 
 ---
 
-### setDynamicBindings() · <small>[🗎](../../src/Engine/Tokenizer.php#L469)</small>
+### setDynamicBindings() · <small>[🗎](../../src/Engine/Tokenizer.php#L511)</small>
 
 `public function setDynamicBindings(array $names): void`
 
@@ -284,7 +323,7 @@ entry — loop variables and macro parameters.  See `$dynamicBindings`.
 
 ---
 
-### tokenize() · <small>[🗎](../../src/Engine/Tokenizer/SegmentScannerTrait.php#L34)</small>
+### tokenize() · <small>[🗎](../../src/Engine/Tokenizer/SegmentScannerTrait.php#L41)</small>
 
 `public function tokenize(string $source): array`
 
@@ -298,6 +337,13 @@ one (`{{ user{k}}}` closes after `user{k}`, not after `user{k`).
 Each element is an array keyed by the KEY_TYPE, KEY_CONTENT and KEY_LINE
 constants. The type is TEXT, OUTPUT, BLOCK or COMMENT. The line is the
 1-based line where the segment starts.
+
+KEY_START and KEY_END give the segment's half-open byte range in $source.
+They exist so a caller can cut the source exactly — the pre-scan passes
+remove inheritance and macro tags by byte range, which keeps the surviving
+text byte-identical and every line number intact. A TEXT segment that was
+whitespace-collapsed still reports its ORIGINAL extent, so slicing by
+offsets never loses a newline the line arithmetic depends on.
 
 **Parameters**
 
@@ -409,7 +455,7 @@ has an effect outside output position.
 
 ---
 
-### processCondition() · <small>[🗎](../../src/Engine/Tokenizer/ExpressionCoreTrait.php#L197)</small>
+### processCondition() · <small>[🗎](../../src/Engine/Tokenizer/ExpressionCoreTrait.php#L205)</small>
 
 `public function processCondition(string $expression, bool $asObject = false): string`
 
@@ -431,7 +477,7 @@ structure conditions (if, for, set) where auto-escape is meaningless.
 
 ---
 
-### processLvalue() · <small>[🗎](../../src/Engine/Tokenizer/ExpressionCoreTrait.php#L221)</small>
+### processLvalue() · <small>[🗎](../../src/Engine/Tokenizer/ExpressionCoreTrait.php#L229)</small>
 
 `public function processLvalue(string $var): string`
 
@@ -457,7 +503,7 @@ choice is made in the chain emitter, so it matches the read path.
 
 ---
 
-### convertVarsAndOps() · <small>[🗎](../../src/Engine/Tokenizer/ExpressionCoreTrait.php#L241)</small>
+### convertVarsAndOps() · <small>[🗎](../../src/Engine/Tokenizer/ExpressionCoreTrait.php#L249)</small>
 
 `public function convertVarsAndOps(string $expr, bool $asObject = false): string`
 

@@ -1,0 +1,10 @@
+{
+    "code": null,
+    "output": null,
+    "error": {
+        "class": "Clarity\\ClarityException",
+        "message": "Template 'absent' not found by loader.",
+        "templateName": "err.missing-template",
+        "templateLine": 1
+    }
+}

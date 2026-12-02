@@ -26,8 +26,15 @@ trait SegmentScannerTrait
      * constants. The type is TEXT, OUTPUT, BLOCK or COMMENT. The line is the
      * 1-based line where the segment starts.
      *
+     * KEY_START and KEY_END give the segment's half-open byte range in $source.
+     * They exist so a caller can cut the source exactly — the pre-scan passes
+     * remove inheritance and macro tags by byte range, which keeps the surviving
+     * text byte-identical and every line number intact. A TEXT segment that was
+     * whitespace-collapsed still reports its ORIGINAL extent, so slicing by
+     * offsets never loses a newline the line arithmetic depends on.
+     *
      * @param string $source Raw template source.
-     * @return array<int, array{int, string, int}>
+     * @return array<int, array{int, string, int, int, int}>
      * @throws ClarityException When a tag is opened and never closed. Stray
      *                          closing delimiters in text are emitted as text.
      */
@@ -43,6 +50,8 @@ trait SegmentScannerTrait
                     self::KEY_TYPE    => self::TEXT,
                     self::KEY_CONTENT => \trim($source),
                     self::KEY_LINE    => 1,
+                    self::KEY_START   => 0,
+                    self::KEY_END     => \strlen($source),
                 ]
             ];
         }
@@ -60,10 +69,23 @@ trait SegmentScannerTrait
         // content. A whitespace-only run after content is a word gap; the same
         // run at the start of a line is indentation. See the text-run branch.
         $lineHasContent = false;
+        // Set while inside `{% verbatim %}…{% endverbatim %}`: the offset of the
+        // closing tag. Candidates before it are literal text, never tags.
+        $verbatimEnd = null;
 
         foreach ($matches[0] as [$opener, $tagPos]) {
             if ($tagPos < $pos) {
                 continue; // opener inside the content of an already-consumed tag
+            }
+
+            // Inside a verbatim block everything up to the closing tag is literal
+            // text, so an inner `{{ }}` or `{% %}` must not be seen as a tag.
+            if ($verbatimEnd !== null) {
+                if ($tagPos < $verbatimEnd) {
+                    continue;
+                }
+
+                $verbatimEnd = null;
             }
 
             switch ($opener) {
@@ -123,6 +145,8 @@ trait SegmentScannerTrait
                         self::KEY_TYPE    => self::TEXT,
                         self::KEY_CONTENT => $text,
                         self::KEY_LINE    => $line,
+                        self::KEY_START   => $pos,
+                        self::KEY_END     => $beforePos,
                     ];
                 }
                 // Line arithmetic uses the RAW run: a collapsed gap must not
@@ -152,7 +176,15 @@ trait SegmentScannerTrait
                 $end = $close + 2;
             } else {
                 $closer = $type === self::OUTPUT ? '}}' : '%}';
-                $close  = self::findTagClose($source, $innerStart, $sourceLen, $closer);
+
+                // A `{% php %}` body is PHP, not template syntax: `$a["k"]` is an
+                // index and `if (…) {` is a block opener, so brace tracking cannot
+                // apply. Its closer is the next `%}` outside a quoted PHP string,
+                // which is what keeps `echo "100%}";` intact.
+                $close = $this->isPhpTag($source, $innerStart)
+                    ? self::findPhpTagClose($source, $innerStart, $sourceLen)
+                    : self::findTagClose($source, $innerStart, $sourceLen, $closer);
+
                 if ($close === null) {
                     throw new ClarityException(
                         'Unclosed ' . ($type === self::OUTPUT ? 'output' : 'block')
@@ -178,6 +210,8 @@ trait SegmentScannerTrait
                 self::KEY_TYPE    => $type,
                 self::KEY_CONTENT => \trim(\substr($source, $innerStart, $contentEnd - $innerStart)),
                 self::KEY_LINE    => $line,
+                self::KEY_START   => $tagPos,
+                self::KEY_END     => $end,
             ];
 
             // Line arithmetic uses the tag's own source: a tag may span lines.
@@ -189,6 +223,17 @@ trait SegmentScannerTrait
             }
             $pos = $end;
             $prevWasOutput = $type === self::OUTPUT;
+
+            // Entering `{% verbatim %}`: find its closer now and skip every
+            // candidate before it. Being a scanner mode (rather than a pre-pass)
+            // is what makes whitespace control and comments keep working around
+            // the block, and what stops the pre-scan ever seeing its contents.
+            if (
+                $type === self::BLOCK
+                && \preg_match('/^verbatim\b/i', \trim(\substr($source, $innerStart, $contentEnd - $innerStart))) === 1
+            ) {
+                $verbatimEnd = self::findVerbatimEnd($source, $end, $sourceLen);
+            }
         }
 
         if ($pos < $sourceLen) {
@@ -201,11 +246,121 @@ trait SegmentScannerTrait
                     self::KEY_TYPE    => self::TEXT,
                     self::KEY_CONTENT => $rest,
                     self::KEY_LINE    => $line,
+                    self::KEY_START   => $pos,
+                    self::KEY_END     => $sourceLen,
                 ];
             }
         }
 
         return $segments;
+    }
+
+    /**
+     * Offset where the `{% endverbatim %}` that closes a verbatim block BEGINS,
+     * or $len when the block is never closed.
+     *
+     * The returned offset is the boundary: every tag candidate before it is
+     * literal text, and the closer itself (at or after it) is scanned as a normal
+     * block tag again, which is what lets whitespace control apply to it.
+     *
+     * A verbatim block is deliberately NOT nestable: the first `endverbatim`
+     * closes it, as in Volt and Twig. Otherwise `{% verbatim %}` inside a verbatim
+     * block would be literal text, which is more surprising than "first closer
+     * wins".
+     *
+     * Returning $len for an unclosed block means its contents run to the end of
+     * the template — the block's whole point is to accept anything, so refusing it
+     * would defeat the feature.
+     */
+    private static function findVerbatimEnd(string $source, int $from, int $len): int
+    {
+        if (\preg_match('/\{%-?\s*endverbatim\b/i', $source, $m, \PREG_OFFSET_CAPTURE, $from) !== 1) {
+            return $len;
+        }
+
+        return $m[0][1];
+    }
+
+    /**
+     * Whether the tag whose inner content starts at $innerStart is `{% php %}`.
+     *
+     * $innerStart sits just past the opener, which is `{%` or `{%-`. This is a
+     * lexical peek, not a parse: skip the optional whitespace-control `-` and
+     * whitespace, then require the whole word `php`.
+     */
+    private function isPhpTag(string $source, int $innerStart): bool
+    {
+        foreach ([2, 3] as $back) {
+            $at = $innerStart - $back;
+            if ($at < 0 || \substr($source, $at, 2) !== '{%') {
+                continue;
+            }
+
+            $probe = \ltrim(\substr($source, $at + 2, 8), "-\t\r\n ");
+
+            return \strncasecmp($probe, 'php', 3) === 0
+                && \preg_match('/^\w/', \substr($probe, 3)) !== 1;
+        }
+
+        return false;
+    }
+
+    /**
+     * Locate the `%}` that ends a `{% php … %}` body.
+     *
+     * A PHP body cannot use the brace-depth rule: `$a["k"]` and `if (…) {` are
+     * ordinary PHP, and treating them as template literals makes the closer
+     * unreachable. What does matter is a `%}` inside a quoted PHP string, so the
+     * scan honours single and double quotes with backslash escapes and takes the
+     * first `%}` outside them.
+     */
+    private static function findPhpTagClose(string $source, int $from, int $len): ?int
+    {
+        $i = $from;
+
+        while ($i < $len) {
+            $ch = $source[$i];
+
+            if ($ch === "'" || $ch === '"') {
+                $i = self::skipQuoted($source, $i, $len, $ch);
+                continue;
+            }
+
+            if ($ch === '%' && ($source[$i + 1] ?? '') === '}') {
+                return $i;
+            }
+
+            $i++;
+        }
+
+        return null;
+    }
+
+    /**
+     * Advance past a quoted run, honouring backslash escapes.
+     *
+     * Used for a PHP body, where the only quote that matters is the author's own.
+     *
+     * @return int Offset just past the closing quote, or $len when unterminated.
+     */
+    private static function skipQuoted(string $source, int $i, int $len, string $quote): int
+    {
+        $i++;
+
+        while ($i < $len) {
+            if ($source[$i] === '\\') {
+                $i += 2;
+                continue;
+            }
+
+            if ($source[$i] === $quote) {
+                return $i + 1;
+            }
+
+            $i++;
+        }
+
+        return $len;
     }
 
     /**

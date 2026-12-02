@@ -1,0 +1,10 @@
+{
+    "code": null,
+    "output": null,
+    "error": {
+        "class": "Clarity\\ClarityException",
+        "message": "Unclosed '{% macro %}' tag: add '{% endmacro %}'.",
+        "templateName": "err.unterminated-macro",
+        "templateLine": 1
+    }
+}

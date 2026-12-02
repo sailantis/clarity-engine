@@ -1,0 +1,10 @@
+{
+    "code": null,
+    "output": null,
+    "error": {
+        "class": "Clarity\\ClarityException",
+        "message": "Unexpected 'endfor' without matching 'for'",
+        "templateName": "err.stray-endfor",
+        "templateLine": 1
+    }
+}

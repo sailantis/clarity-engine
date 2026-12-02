@@ -186,7 +186,7 @@ Passing null restores that neutral state; it is what disabling debug does.
 
 ---
 
-### hasFilter() · <small>[🗎](../../src/Engine/Registry.php#L884)</small>
+### hasFilter() · <small>[🗎](../../src/Engine/Registry.php#L897)</small>
 
 `public function hasFilter(string $name): bool`
 
@@ -217,7 +217,7 @@ for it instead of dispatching the callable with the piped value.
 
 ---
 
-### addFilter() · <small>[🗎](../../src/Engine/Registry.php#L912)</small>
+### addFilter() · <small>[🗎](../../src/Engine/Registry.php#L925)</small>
 
 `public function addFilter(string $name, callable $fn): static`
 
@@ -241,7 +241,7 @@ registered as a function.
 
 ---
 
-### addInlineFilter() · <small>[🗎](../../src/Engine/Registry.php#L938)</small>
+### addInlineFilter() · <small>[🗎](../../src/Engine/Registry.php#L951)</small>
 
 `public function addInlineFilter(string $name, array $definition): void`
 
@@ -274,7 +274,7 @@ For a template that must stay call-only, use `addInlineFunction()`.
 
 ---
 
-### addInlineFunction() · <small>[🗎](../../src/Engine/Registry.php#L965)</small>
+### addInlineFunction() · <small>[🗎](../../src/Engine/Registry.php#L978)</small>
 
 `public function addInlineFunction(string $name, array $definition): void`
 
@@ -310,7 +310,7 @@ FIRST argument is an expression is a compile-time error, not a PHP fatal.
 
 ---
 
-### hasInlineFilter() · <small>[🗎](../../src/Engine/Registry.php#L977)</small>
+### hasInlineFilter() · <small>[🗎](../../src/Engine/Registry.php#L990)</small>
 
 `public function hasInlineFilter(string $name): bool`
 
@@ -332,7 +332,7 @@ function alike. Use `hasFilter()` to ask whether it may be piped.
 
 ---
 
-### isInlineFunction() · <small>[🗎](../../src/Engine/Registry.php#L986)</small>
+### isInlineFunction() · <small>[🗎](../../src/Engine/Registry.php#L999)</small>
 
 `public function isInlineFunction(string $name): bool`
 
@@ -352,7 +352,7 @@ callable but not pipeable (registered via `addInlineFunction()`).
 
 ---
 
-### getInlineFilter() · <small>[🗎](../../src/Engine/Registry.php#L999)</small>
+### getInlineFilter() · <small>[🗎](../../src/Engine/Registry.php#L1012)</small>
 
 `public function getInlineFilter(string $name): array|null`
 
@@ -375,7 +375,7 @@ the compiler needs the record to compile their call form.
 
 ---
 
-### addService() · <small>[🗎](../../src/Engine/Registry.php#L1015)</small>
+### addService() · <small>[🗎](../../src/Engine/Registry.php#L1028)</small>
 
 `public function addService(string $name, mixed $service): static`
 
@@ -400,7 +400,7 @@ real filter names (e.g. `__locale`, `__translator`).
 
 ---
 
-### hasService() · <small>[🗎](../../src/Engine/Registry.php#L1024)</small>
+### hasService() · <small>[🗎](../../src/Engine/Registry.php#L1037)</small>
 
 `public function hasService(string $name): bool`
 
@@ -419,7 +419,7 @@ Check whether a named service is registered.
 
 ---
 
-### getService() · <small>[🗎](../../src/Engine/Registry.php#L1034)</small>
+### getService() · <small>[🗎](../../src/Engine/Registry.php#L1047)</small>
 
 `public function getService(string $name): mixed`
 
@@ -442,7 +442,7 @@ Retrieve a named service.
 
 ---
 
-### allServices() · <small>[🗎](../../src/Engine/Registry.php#L1050)</small>
+### allServices() · <small>[🗎](../../src/Engine/Registry.php#L1063)</small>
 
 `public function allServices(): array`
 
@@ -458,7 +458,7 @@ The returned array includes callable filters, inline-filter markers
 
 ---
 
-### allCallables() · <small>[🗎](../../src/Engine/Registry.php#L1076)</small>
+### allCallables() · <small>[🗎](../../src/Engine/Registry.php#L1089)</small>
 
 `public function allCallables(): array`
 
@@ -487,7 +487,7 @@ the debug handler set on the registry.
 
 ---
 
-### addFunction() · <small>[🗎](../../src/Engine/Registry.php#L1091)</small>
+### addFunction() · <small>[🗎](../../src/Engine/Registry.php#L1104)</small>
 
 `public function addFunction(string $name, callable $fn): static`
 
@@ -510,7 +510,7 @@ in templates via `name(...)`.
 
 ---
 
-### hasFunction() · <small>[🗎](../../src/Engine/Registry.php#L1104)</small>
+### hasFunction() · <small>[🗎](../../src/Engine/Registry.php#L1117)</small>
 
 `public function hasFunction(string $name): bool`
 
@@ -533,7 +533,7 @@ callable.
 
 ---
 
-### hasCallable() · <small>[🗎](../../src/Engine/Registry.php#L1112)</small>
+### hasCallable() · <small>[🗎](../../src/Engine/Registry.php#L1125)</small>
 
 `public function hasCallable(string $name): bool`
 
@@ -552,7 +552,7 @@ Check whether a name can be invoked under call syntax `name(...)`.
 
 ---
 
-### getCallable() · <small>[🗎](../../src/Engine/Registry.php#L1121)</small>
+### getCallable() · <small>[🗎](../../src/Engine/Registry.php#L1134)</small>
 
 `public function getCallable(string $name): callable|null`
 
@@ -572,7 +572,7 @@ is inline-only (the caller then derives the call inline from `php`).
 
 ---
 
-### addDirective() · <small>[🗎](../../src/Engine/Registry.php#L1192)</small>
+### addDirective() · <small>[🗎](../../src/Engine/Registry.php#L1205)</small>
 
 `public function addDirective(string $keyword, callable $handler, Clarity\Engine\Directive|null $directive = null): static`
 
@@ -653,7 +653,7 @@ contradictory or self-referential declaration.
 
 ---
 
-### assertPairingConsistency() · <small>[🗎](../../src/Engine/Registry.php#L1375)</small>
+### assertPairingConsistency() · <small>[🗎](../../src/Engine/Registry.php#L1388)</small>
 
 `public function assertPairingConsistency(): void`
 
@@ -676,7 +676,7 @@ member/containment claim the owner does not honour.
 
 ---
 
-### isDirectiveOpener() · <small>[🗎](../../src/Engine/Registry.php#L1496)</small>
+### isDirectiveOpener() · <small>[🗎](../../src/Engine/Registry.php#L1509)</small>
 
 `public function isDirectiveOpener(string $keyword): bool`
 
@@ -695,7 +695,7 @@ Whether `$keyword` opens a paired construct (i.e. declares member tags).
 
 ---
 
-### getDirectiveCloseKeyword() · <small>[🗎](../../src/Engine/Registry.php#L1504)</small>
+### getDirectiveCloseKeyword() · <small>[🗎](../../src/Engine/Registry.php#L1517)</small>
 
 `public function getDirectiveCloseKeyword(string $keyword): string|null`
 
@@ -714,7 +714,7 @@ The close-tag keyword of the construct `$keyword` opens, or null.
 
 ---
 
-### getDirectiveBranchKeywords() · <small>[🗎](../../src/Engine/Registry.php#L1520)</small>
+### getDirectiveBranchKeywords() · <small>[🗎](../../src/Engine/Registry.php#L1533)</small>
 
 `public function getDirectiveBranchKeywords(string $keyword): array`
 
@@ -733,7 +733,7 @@ Branch keywords declared by the construct `$keyword` opens.
 
 ---
 
-### getDirectiveOwner() · <small>[🗎](../../src/Engine/Registry.php#L1536)</small>
+### getDirectiveOwner() · <small>[🗎](../../src/Engine/Registry.php#L1549)</small>
 
 `public function getDirectiveOwner(string $keyword): string|null`
 
@@ -753,7 +753,7 @@ ordinary, unpaired directive.
 
 ---
 
-### getDirectiveContainmentOwner() · <small>[🗎](../../src/Engine/Registry.php#L1548)</small>
+### getDirectiveContainmentOwner() · <small>[🗎](../../src/Engine/Registry.php#L1561)</small>
 
 `public function getDirectiveContainmentOwner(string $keyword): string|null`
 
@@ -776,7 +776,7 @@ is open somewhere around it.
 
 ---
 
-### isDirectiveClose() · <small>[🗎](../../src/Engine/Registry.php#L1556)</small>
+### isDirectiveClose() · <small>[🗎](../../src/Engine/Registry.php#L1569)</small>
 
 `public function isDirectiveClose(string $keyword): bool`
 
@@ -795,7 +795,7 @@ Whether `$keyword` is the close tag of its construct (vs a branch tag).
 
 ---
 
-### isDirectiveBranch() · <small>[🗎](../../src/Engine/Registry.php#L1566)</small>
+### isDirectiveBranch() · <small>[🗎](../../src/Engine/Registry.php#L1579)</small>
 
 `public function isDirectiveBranch(string $keyword): bool`
 
@@ -814,7 +814,7 @@ Whether `$keyword` is a branch tag of its construct.
 
 ---
 
-### hasDirective() · <small>[🗎](../../src/Engine/Registry.php#L1576)</small>
+### hasDirective() · <small>[🗎](../../src/Engine/Registry.php#L1589)</small>
 
 `public function hasDirective(string $keyword): bool`
 
@@ -833,7 +833,7 @@ Check whether a handler is registered for the given keyword.
 
 ---
 
-### compileDirective() · <small>[🗎](../../src/Engine/Registry.php#L1592)</small>
+### compileDirective() · <small>[🗎](../../src/Engine/Registry.php#L1605)</small>
 
 `public function compileDirective(string $keyword, string $rest, Clarity\Template\TemplateLocation $at, callable $processExpr): string`
 

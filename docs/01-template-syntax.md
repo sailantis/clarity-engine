@@ -1,6 +1,6 @@
 # Template Syntax Reference
 
-This guide covers all template syntax features in Clarity, including output expressions, directives, operators, and control structures.
+This guide covers Clarity expressions, directives, operators, and control structures.
 
 ## Syntax Overview
 
@@ -14,9 +14,8 @@ Clarity uses two primary delimiters:
 
 ### Whitespace Control
 
-A `-` glued to a delimiter suppresses the whitespace on that side of the tag:
-`{%-` trims the whitespace before the tag, `-%}` trims the whitespace after it.
-Only whitespace (spaces, tabs, newlines) is removed — visible text is not.
+Place `-` next to a delimiter to trim whitespace on that side: `{%-` trims before
+the tag and `-%}` after it. Only spaces, tabs, and newlines are removed.
 
 ```twig
 {% for item in items %}
@@ -24,8 +23,7 @@ Only whitespace (spaces, tabs, newlines) is removed — visible text is not.
 {% endfor %}
 ```
 
-Without control, each directive line leaves a blank line behind. Adding the
-markers collapses the loop to the markup alone:
+Without trimming, directive lines can leave blank lines. Add markers to remove them:
 
 ```twig
 {% for item in items -%}
@@ -37,30 +35,26 @@ The same markers work on output tags (`{{- x -}}`) and comments (`{#- c -#}`).
 
 ### Whitespace between tags
 
-A whitespace-only run between two tags is a **word gap** when the line already carries
-content. It is kept as exactly one space:
+Whitespace between tags on a line that already has content is kept as one space:
 
 ```twig
 <div class="card {{ cardClass ?? '' }} {{ bodyClass ?? '' }}">
 ```
 
-renders `class="card card-wide is-active"`. The same rule covers a directive as a
-neighbour — this is how a conditional class list is written:
+This renders `class="card card-wide is-active"`. The same applies next to directives:
 
 ```twig
 <div class="card {% if wide %}card-wide{% endif %} {{ bodyClass ?? '' }}">
 ```
 
-renders `class="card card-wide is-active"` when `wide` is true. A comment counts as a
-neighbour too. Use `{{- … -}}` / `{%- … -%}` to remove a gap you do not want.
+When `wide` is true, this also renders `class="card card-wide is-active"`. Comments
+count as tags too. Use trim markers to remove an unwanted gap.
 
-A **line break** between two *output* tags is a word gap as well, so
-`{{ a }}\n{{ b }}` renders `A B`. A line break next to a directive is still layout: it
-disappears, which is what keeps a directive-only line from leaving a blank line behind.
+A line break between output tags is also a gap: `{{ a }}\n{{ b }}` renders `A B`.
+Line breaks next to directives remain layout and disappear.
 
-A whitespace run that **starts** a line is indentation, not a gap, and is dropped as
-before. That is what keeps an `{% extends %}`/`{% block %}` preamble from gaining spaces,
-and what preserves the indentation of markup inside a `<pre>` block.
+Whitespace at the start of a line is indentation and is dropped. This avoids adding
+spaces to an `{% extends %}` / `{% block %}` preamble and preserves `<pre>` indentation.
 
 ## Output Expressions
 
@@ -75,7 +69,7 @@ Use double curly braces to output a value:
 
 ### Auto-Escaping
 
-**All output is automatically HTML-escaped**:
+Output is HTML-escaped automatically:
 
 ```twig
 {{ userInput }}
@@ -91,10 +85,9 @@ To output raw HTML, use the `raw` filter:
 
 ### Variable Access
 
-Access is **strict and compile-time typed**: the operator you write states what
-the value IS, and the engine emits exactly that read. There is no conversion of
-objects to arrays before rendering, so reading an object's state costs one
-property access and nothing else.
+Access operators specify the expected value type: `.` reads object properties, while
+`:` and `[]` read array keys. Clarity emits the corresponding access directly without
+converting objects to arrays.
 
 | Syntax                        | Meaning                      | Emits                           |
 | ----------------------------- | ---------------------------- | ------------------------------- |
@@ -125,7 +118,7 @@ property access and nothing else.
 
 #### Strictness
 
-Applying the wrong operator is an error, not a silent `null`:
+Using an operator for the wrong type raises an error:
 
 ```twig
 {% set user = { name: "Alice" } %}   {# a MAP (PHP array) #}
@@ -141,19 +134,17 @@ write — see [Object literals](#collection-literals):
 {{ user.name }}     {# CORRECT #}
 ```
 
-A missing key or property raises `ClarityException` naming the template and line.
+A missing key or property raises `ClarityException` with the template and line.
 
-With [`strictVariables` denied](09-policy-api.md#strictvariables), a missing name, key,
-property or intermediate value reads `null` at every level — so `{% if user.nickname %}`
-works exactly as `{% if user %}` does — and the diagnostic is reported as a warning
-carrying the template line instead of aborting the render. A read that applies the wrong
-operator (`user.name` on an array, `user['x']` on an object) is still an error, because
-that is a bug in the template rather than data that happens to be absent.
+When [`strictVariables` is denied](09-policy-api.md#strictvariables), missing names,
+keys, properties, and intermediate values resolve to `null` and produce a warning with
+the template line. Wrong-type access remains an error; for example, `user.name` on an
+array or `user['x']` on an object.
 
 #### Optional access
 
-`?` marks the value BEFORE it as possibly absent or `null`. Everything after the
-`?` is still **strict**, so a typo in the member is still an error:
+`?` makes the value before it optional; access after it remains strict, so a missing
+member still raises an error:
 
 ```twig
 {{ user?.name }}          {# fine when `user` is absent/null #}
@@ -161,7 +152,7 @@ that is a bug in the template rather than data that happens to be absent.
 {{ user?.address?.city }} {# fine when `user` OR `address` is absent/null #}
 ```
 
-The rule is **`?` guards the LEFT side, never the right one**:
+`?` guards only the value to its left:
 
 | Expression          | `user` absent/null | `user` present, `name` missing |
 | ------------------- | ------------------ | ------------------------------ |
@@ -170,7 +161,7 @@ The rule is **`?` guards the LEFT side, never the right one**:
 | `user.name ?? 'x'`  | ERROR              | `'x'`                          |
 | `user?.name ?? 'x'` | `'x'`              | `'x'`                          |
 
-Emission differs per side because the operators differ in what they accept:
+Clarity emits different guards for array and object access:
 
 | Expression | Emits                                                    |
 | ---------- | -------------------------------------------------------- |
@@ -179,20 +170,18 @@ Emission differs per side because the operators differ in what they accept:
 | `a?.b?.c`  | `(isset($vars['a']) ? $vars['a']->b : null)?->c`         |
 | `a?:b?:c`  | a `=== null` test that binds the receiver to a temporary |
 
-Both sides use the shortest form that tolerates an absent receiver.
+Each form uses the shortest guard that tolerates an absent receiver.
 
-> **Array-side note.** The array guard is a ternary, and a branch is evaluated
-> before an outer operator sees it. `items?[9] ?? 'fb'` therefore cannot suppress
-> a missing INDEX (the branch reads it first). Coalesce a STRICT read instead:
-> `items[9] ?? 'fb'`. The object side has no such limit, because `?->` composes
-> with a following `??`.
+> **Array access:** `items?[9] ?? 'fb'` cannot suppress a missing index because the
+> guarded read happens before `??`. Use `items[9] ?? 'fb'` instead. Object access
+> composes with `??` through PHP's `?->`.
 
 #### The dollar sigil
 
-Clarity accepts PHP variable syntax directly within templates. This allows you to use PHP-style property access and array indexing with the `$` sigil.
+Clarity accepts PHP-style variable syntax in templates, including `$`-prefixed
+property access and array indexing.
 
-`->` is PHP-style property access and **requires** the `$` sigil, so raw PHP
-syntax can never be emitted from an unsigiled expression:
+PHP-style `->` access requires `$`:
 
 ```twig
 {{ $user->name }}    {# legal, identical to {{ user.name }} #}
@@ -201,8 +190,7 @@ syntax can never be emitted from an unsigiled expression:
 
 #### `:` and the ternary
 
-`:` continues a chain when it is followed by a key. Whitespace on either side is
-allowed, so all four of these read the same key:
+Whitespace around `:` is allowed for array-key access:
 
 ```twig
 {{ config:version }}
@@ -211,9 +199,8 @@ allowed, so all four of these read the same key:
 {{ config :version }}
 ```
 
-The exception is a ternary, which also uses `:`. Once a `?` has opened a branch,
-a colon only counts as a key when it is glued on **both** sides. That single rule
-is what separates the two without forbidding whitespace anywhere:
+Because ternaries also use `:`, a colon inside a branch is an array-key operator only
+when attached on both sides:
 
 ```twig
 {{ cond ? "yes" : "no" }}   {# ternary #}
@@ -222,41 +209,38 @@ is what separates the two without forbidding whitespace anywhere:
 {{ cond ? a:b : c }}        {# key read in the branch, then the separator #}
 ```
 
-Two spellings are errors rather than ambiguity, because they differ from a valid
-form by one space:
+These forms are invalid:
 
 ```twig
 {{ user ? : "fallback" }}   {# WRONG: empty then-branch (PHP's ?: shorthand) #}
 {{ user?:nickname }}        {# CORRECT: optional key read #}
 ```
 
-Named arguments are unaffected, because `name: expr` is consumed as an argument
-before expression compilation.
+Named arguments (`name: expr`) are parsed before expression compilation and are
+unaffected.
 
 #### Nested conditions
 
-Parenthesise a nested ternary and it nests to any depth:
+Parenthesize nested ternaries:
 
 ```twig
 {{ cond ? (foo ? bar : blubb) : blobb }}
 {{ a ? (b ? (c ? d : e) : f) : g }}
 ```
 
-A nested ternary in the THEN branch may omit the parentheses
-(`a ? b ? c : d : e`). One in the ELSE branch may **not**, because PHP rejects
-`a ? b : c ? d : e` outright rather than choosing an associativity:
+A nested ternary in the then-branch may omit parentheses (`a ? b ? c : d : e`).
+The else-branch requires them because PHP rejects `a ? b : c ? d : e`:
 
 ```twig
 {{ a ? b : (c ? d : e) }}   {# CORRECT: parenthesised else-branch #}
 {{ a ? b : c ? d : e }}     {# COMPILE ERROR: use the form above #}
 ```
 
-The same applies to an if/else chain written as one expression — use the
-parenthesised form, or a `{% if %}` / `{% elseif %}` block.
+For longer if/else chains, use parentheses or `{% if %}` / `{% elseif %}`.
 
 #### Whitespace and line breaks
 
-Whitespace around a chain operator is not significant, so a long chain may wrap:
+Whitespace around chain operators is insignificant:
 
 ```twig
 {{ user.
@@ -267,22 +251,20 @@ Whitespace around a chain operator is not significant, so a long chain may wrap:
    version }}
 ```
 
-`.` is **always** property access, never string concatenation, so a chain has
-exactly one reading. Concatenation is `~`:
+`.` always accesses a property. Use `~` for concatenation:
 
 ```twig
 {{ firstName ~ ' ' ~ lastName }}
 ```
 
-An operator with no member after it (`.`, `->`) is a compile error. Optional
-access is the one operator that must stay glued, because a spaced `?` is a
-ternary: `user?:nick` reads a key, while `user ? x : y` is a condition.
+An operator without a member (`.`, `->`) is a compile error. Optional access must
+stay attached because a spaced `?` begins a ternary: `user?:nick` reads a key, while
+`user ? x : y` is a condition.
 
 #### `${expr}` — dynamic variable access
 
-`${expr}` reads the variable whose **name** is produced by an expression — the
-dynamic spelling of an ordinary variable access. `$$name` is the same construct
-(shorthand for `${name}`).
+`${expr}` reads the variable whose name is produced by an expression. `$$name`
+is shorthand for `${name}`.
 
 ```twig
 {{ ${which} }}                {# the value of the variable named by {{ which }} #}
@@ -292,8 +274,8 @@ dynamic spelling of an ordinary variable access. `$$name` is the same construct
 {{ ${which}.title }}          {# chained access applies to the looked-up value #}
 ```
 
-``${expr}` reads from the render scope and loop locals in every policy. An absent
-name throws unless you provide a `?? fallback`. Dynamic names cannot access
+`${expr}` reads from the render scope and loop locals under every policy. An absent
+name throws unless you provide a `??` fallback. Dynamic names cannot access
 superglobals or engine internals.
 
 > Inside a string literal the `$` is literal text: `{{ "${which}" }}` renders
@@ -301,11 +283,10 @@ superglobals or engine internals.
 
 #### Iteration and container filters
 
-Objects iterate their **public properties**, so `{% for %}` works over an object
-as well as an array. `|> length`, `|> keys`, `|> values`, `|> first`, `|> last`
-and `|> reverse` accept a container (array, `Traversable`, `Countable`, or an
-object exposing a public `toArray()`). A value object with no public state and a
-`__toString()` keeps STRING semantics, so `|> length` counts its characters.
+Objects iterate their public properties. The `length`, `keys`, `values`, `first`,
+`last`, and `reverse` filters accept arrays, `Traversable`, `Countable`, or objects
+with a public `toArray()`. Stringable value objects without public state retain string
+semantics; `length` counts their characters.
 
 ## Policy-Controlled PHP Access
 
@@ -324,8 +305,8 @@ These require the `phpFunctions` rule:
 
 ### PHP functions as filters
 
-When the `phpFunctions` rule is on, an unregistered pipe step resolves to a PHP
-function of the same name. The piped value becomes the **first argument**:
+With the `phpFunctions` rule enabled, an unregistered pipe step resolves to a PHP
+function of the same name, with the piped value as its first argument:
 
 ```twig
 {{ 'ab' |> strtoupper }}              {# \strtoupper($value) #}
@@ -338,13 +319,13 @@ When the value does not belong first, a single `_` placeholder positions it:
 {{ 'k' |> array_key_exists(_, m) }}   {# \array_key_exists($value, $m) #}
 ```
 
-`_` may appear at most once as an argument in a PHP-function filter call when
-the `phpFunctions` rule is on; elsewhere `_` keeps its meaning as an ordinary
-variable.
+With `phpFunctions` enabled, `_` may appear once in a PHP-function filter call to
+choose the piped value's argument position. Elsewhere, `_` is an ordinary variable.
 
 ### Method calls
 
-A method call needs the `methodCalls` rule. Both styles work and compile to the same PHP — a template written in dot syntax works as good as one written in PHP-style syntax.
+Method calls require the `methodCalls` rule. Dot and PHP-style access compile to the
+same PHP:
 
 ```twig
 {{ user.name() }}                {# static method, dot syntax #}
@@ -356,19 +337,19 @@ A method call needs the `methodCalls` rule. Both styles work and compile to the 
 {{ $user->{$method}() }}         {# dynamic method, PHP-style #}
 ```
 
-Other calls stay rejected under every policy, because they are not method calls:
+These calls remain disallowed under every policy:
 
 ```twig
 {{ $fn() }}                      {# ERROR: a call on the root value #}
 {{ arr:greet() }}                {# ERROR: a call on a key read, not a member #}
 ```
 
-Variable-driven calls are not allowed under any policy, and array-driven calls are also rejected.
+Calls through variables or array values are also rejected.
 
 ### Raw PHP tags
 
-One spelling gives a trusted template the full power of PHP — one statement, or
-one fragment of a control structure, per tag:
+Raw PHP tags allow trusted templates to use PHP statements and control-structure
+fragments:
 
 ```twig
 {% php $total = 0; %}
@@ -378,8 +359,7 @@ one fragment of a control structure, per tag:
 {% php echo $total; %}
 ```
 
-Splitting a control structure across tags is what lets PHP structure wrap
-template markup:
+Split control structures across tags to wrap template markup:
 
 ```twig
 {% php if ($items) : %}
@@ -393,7 +373,7 @@ template markup:
 {% php endif %}
 ```
 
-A body may also span lines, for a run of statements in one tag:
+A tag may also contain multiple lines:
 
 ```twig
 {% php
@@ -403,21 +383,19 @@ echo $total;
 %}
 ```
 
-> The closing delimiter is matched non-greedily, so a literal `%}` inside a body
-> ends the tag early — spell it `'%' . '}'` when that exact sequence is needed.
+> The closing delimiter uses PHP-aware scanning, so `%}` inside a PHP string does not
+> end the tag.
 
 ### Function guardrails
 
-When the policy allows PHP access, PHP function calls from template expressions
-are available. Deny specific names with `denyFunctions()`; it does not inspect
-calls inside raw `{% php %}` blocks:
+When PHP access is allowed, expressions can call PHP functions. Use `denyFunctions()`
+to block specific names; it does not restrict calls inside raw `{% php %}` blocks:
 
 ```php
 $engine->setPolicy(Policy::unrestricted()->denyFunctions('exec', 'system'));
 ```
 
-Changing the list invalidates compiled templates whose policy digest no longer
-matches.
+Changing the list invalidates compiled templates with an outdated policy digest.
 
 ## Directives
 
@@ -449,7 +427,7 @@ Single condition:
 
 #### For Loop
 
-Iterate over arrays:
+Iterate over arrays or objects:
 
 ```twig
 <ul>
@@ -461,7 +439,7 @@ Iterate over arrays:
 
 #### Loop with Key Variable
 
-Access both key and value in a single loop using the two-variable syntax. The **first** name is the key and the **second** is the value — the same order as Twig's `{% for key, user in users %}`:
+Use two variables to access both key and value. The first is the key, matching Twig:
 
 ```twig
 {# Indexed array: index, value #}
@@ -475,7 +453,7 @@ Access both key and value in a single loop using the two-variable syntax. The **
 {% endfor %}
 ```
 
-This compiles directly to PHP's `foreach ($items as $idx => $item)`.
+This compiles to PHP's `foreach ($items as $idx => $item)`.
 
 #### Range Loops
 
@@ -513,9 +491,7 @@ This compiles directly to PHP's `foreach ($items as $idx => $item)`.
 
 #### Empty Sequences: `{% else %}`
 
-A loop body may be followed by an `{% else %}` branch, rendered when the
-sequence is empty. This mirrors Twig and removes the need to count the items
-before the loop:
+An `{% else %}` branch runs when the sequence is empty:
 
 ```twig
 <ul>
@@ -527,8 +503,7 @@ before the loop:
 </ul>
 ```
 
-It works for every loop form — over arrays, over mappings with `for k, v`, and
-over ranges:
+This works with arrays, mappings, and ranges:
 
 ```twig
 {% for k, v in settings %}{{ k }}={{ v }}{% else %}no settings{% endfor %}
@@ -536,32 +511,82 @@ over ranges:
 {% for i in 1..0 %}never{% else %}empty range{% endfor %}
 ```
 
-Two rules follow from how Twig scopes loops:
+Rules:
 
-- The loop variable does **not** exist in the else branch. `{{ user }}` there
-  resolves to a template variable of that name, if one exists, rather than to
-  the loop's last value.
-- A loop takes one `{% else %}`. A second one — or an `{% elseif %}` — is a
-  compile error.
+- The loop variable is not available in the else branch; a same-named template
+  variable is used instead.
+- A loop accepts one `{% else %}` and no `{% elseif %}`.
 
-> **Nesting:** `{% else %}` belongs to the innermost open construct _at the same
-> nesting level_. So in `{% for %}…{% if %}…{% else %}…{% endif %}…{% else %}…{% endfor %}`
-> the first `{% else %}` is the `if`'s and the second is the loop's. Conversely,
-> in `{% if %}{% for %}…{% endfor %}{% else %}{% endif %}` the `{% else %}`
-> closes the `if`, not the loop.
+> `{% else %}` belongs to the innermost open construct at the same nesting level.
+> For example, inside a loop, an `{% else %}` before `{% endif %}` belongs to the
+> `if`; one after `{% endif %}` belongs to the loop.
 
 #### Plain `{% else %}` for Emptiness
 
-Because the else branch runs only when nothing iterated, it is also the
-direct way to say "render the fallback":
+Use `{% else %}` to render fallback content when the loop is empty:
 
 ```twig
 {% for item in items %}{{ item }}{% else %}Nothing to show.{% endfor %}
 ```
 
+#### Leaving a Loop Early: `{% break %}` and `{% continue %}`
+
+`{% break %}` exits a loop; `{% continue %}` skips to its next iteration:
+
+```twig
+{% for user in users %}
+  {% if user.isBanned %}{% continue %}{% endif %}
+  {% if user.isOwner %}{% break %}{% endif %}
+  <li>{{ user.name }}</li>
+{% endfor %}
+```
+
+Numeric levels follow PHP: enclosing loops and `{% switch %}` blocks count; `if`
+blocks do not. Without a level, `{% break %}` exits the innermost loop or switch.
+
+Inside a switch, `{% break %}` exits only the switch; use `{% break 2 %}` to exit
+the switch and its enclosing loop.
+
+```twig
+{% for row in rows %}
+  {% switch row.type %}
+    {% case "stop" %}{% break 2 %}   {# leaves the switch AND the loop #}
+    {% case "skip" %}{% break %}     {# leaves only the switch         #}
+    {% default %}{{ row.label }}
+  {% endswitch %}
+{% endfor %}
+```
+
+Levels also target outer loops:
+
+```twig
+{% for row in rows %}
+  {% for cell in row %}
+    {% if cell.isEmpty %}{% break 2 %}{% endif %}  {# abandon the whole table #}
+  {% endfor %}
+{% endfor %}
+```
+
+Levels are validated at compile time. They must be integer literals; expressions,
+variables, floats, and values deeper than the open constructs are rejected:
+
+```twig
+{% for row in rows %}{% break 5 %}{% endfor %}
+{# COMPILE ERROR: '{% break 5 %}' reaches past the 1 enclosing loop or switch #}
+```
+
+`{% continue %}` must target a loop, not a switch. Clarity rejects levels that
+would make PHP treat `continue` as `break`.
+
+> A loop's `{% else %}` branch is outside the loop, so `{% break %}` there is a
+> compile error.
+
+> Use `.` for object properties and `:` for map keys (`row:type`); see
+> [Variable Access](#variable-access).
+
 ### Macros
 
-Macros are reusable template fragments defined once and called multiple times within a template.
+Macros are reusable template fragments defined and called within a template.
 
 #### Defining a Macro
 
@@ -585,8 +610,7 @@ Use `{% call macroName(arg1, arg2) %}` to invoke a macro:
 
 #### Default Parameter Values
 
-A parameter may supply a default, which a call uses when it omits that
-argument. Optional parameters must come last:
+Parameters may have default values; optional parameters must come last:
 
 ```twig
 {% macro terminal(label, command, icon = "fa-solid fa-terminal") %}
@@ -598,11 +622,8 @@ argument. Optional parameters must come last:
 {% call terminal("Install", "composer require x", "fa-bolt") %} {# own icon #}
 ```
 
-A default is an ordinary expression, compiled where the **call** is — a macro
-body is spliced inline and has no scope of its own, so a default sees the
-caller's variables as well as the parameters already bound before it. Filters
-and calls work, and nested parentheses or quoted commas inside the default are
-handled:
+Defaults are expressions compiled at the call site. They can use caller variables
+and earlier parameters, including filters and function calls:
 
 ```twig
 {% macro badge(text = "new" |> upper) %}[{{ text }}]{% endmacro %}
@@ -612,9 +633,8 @@ handled:
 
 #### Named Arguments
 
-An argument may name its parameter: `name: expr`. It binds that parameter
-wherever it sits in the declaration, which is how a call skips a middle
-optional parameter without spelling out the ones before it:
+Named arguments (`name: expr`) bind parameters by name, allowing calls to skip
+optional parameters:
 
 ```twig
 {% macro terminal(label, command, icon = "fa-terminal", language = "") %}
@@ -626,45 +646,67 @@ optional parameter without spelling out the ones before it:
 {% call terminal("Install", "composer require x", language: "bash") %}
 ```
 
-The argument rules are the ones every Clarity call uses:
+Argument rules:
 
 - Positional arguments must come before named ones, and each name must be
   unique. `{% call t(a: 1, 2) %}` and `{% call t(a: 1, a: 2) %}` both fail.
-- A name must be a parameter of that macro, so a typo is an error instead of a
-  silent fall back to the default.
+- Names must match macro parameters; unknown names are errors.
 - One parameter cannot be filled both ways. `{% call t(1, a: 2) %}` fails when
   `a` is the first parameter, but is fine when `a` is the second.
-- An argument is an ordinary expression. A colon-key read must be parenthesised
-  to stay a read: `{% call t((user:name)) %}` passes the value of
-  `user.name`-style key `name`; an unparenthesised `user:name` reads as a named
-  argument of the parameter `user`, which is the rule the
-  [collections](01-template-syntax.md#collections-and-access) syntax already
-  follows.
+- Arguments are expressions. Parenthesize colon-key reads to distinguish them
+  from named arguments: `{% call t((user:name)) %}`.
 
 Named arguments work the same way on filters and functions
 ([Filters and Functions](./02-filters-and-functions.md#named-arguments)).
 
+#### Caller Bodies: `{% call %}…{% endcall %}` and `{% caller %}`
+
+A call may supply a body that the macro renders at each `{% caller %}` directive:
+
+```twig
+{% macro card(title) %}
+<section class="card">
+  <h2>{{ title }}</h2>
+  {% caller %}
+</section>
+{% endmacro %}
+
+{% call card("Welcome") %}
+  <p>Anything here is the caller's.</p>
+{% endcall %}
+```
+
+`{% caller %}` is a directive, not a function. Its source body is compiled at the
+caller site and may render zero or more times:
+
+```twig
+{% set x = caller() %}     {# ERROR: 'caller' is not a function #}
+{{ caller() ~ "!" }}       {# ERROR: same #}
+```
+
+Rules:
+
+- It takes no arguments; the body can access caller variables and macro parameters.
+- If the macro has no `{% caller %}`, the body is not rendered. Multiple directives
+  render it multiple times.
+- Nested caller bodies resolve to their own call.
+- `{% call name() %}` without a body remains a plain macro call.
+- `caller` cannot be used as a macro name.
+
 #### Macro Rules
 
-- Define macros with `{% macro name(param1, param2) %}...{% endmacro %}`.
-- Call macros with `{% call name(arg1, arg2) %}`.
-- A parameter may declare a **default value**: `{% macro name(a, b = "fallback") %}`.
-  A call that omits a trailing parameter uses its default; passing a value
-  overrides it. Optional parameters must come last.
-- An argument may name its parameter (`name: expr`) to bind it out of order,
-  which skips a middle optional parameter.
-- The definition itself renders nothing; the call expands at its own position.
-- Macros expand **at compile time** and accept expressions available at the call site.
+- Definitions render nothing; calls expand at their call site during compilation.
 - Macro names are identifiers, so they are case-sensitive and may not be a
   directive keyword (`if`, `for`, `set`, `block`, `include`, …).
 - Recursive calls fail compilation.
-- Macros become available after their definition in the template or a static include. Independently rendered templates do not share them.
-- A macro may **not** be defined inside another macro's body. Macro names are not
-  scoped, so a nested definition would be callable from anywhere in the template
-  despite looking private — define it at the top level, or in an included macro
-  library, instead.
+- A macro becomes available after its definition or static include. Independently
+  rendered templates do not share macros.
+- Define macros at the top level, not inside another macro. Names are not scoped.
 
-> **Note:** `{% parent %}`, which inlines a parent block's content in an overriding child block ([Layout Inheritance](./03-layout-inheritance.md#parent-block-fallback)), is a **directive**, not a macro — it takes no arguments and is not defined with `{% macro %}`.
+> **Note:** `{% parent %}` and `{% caller %}` are **directives**, not macros. Both
+> inline text that is only known at compile time — a parent block's content and a
+> call site's body respectively — so neither is defined with `{% macro %}`, and
+> neither is an expression.
 
 > **Note:** Macros used to be defined as `{% macro @name %}` and called as
 > `{% @name(args) %}`, and `{% parent %}` used to accept an `{% @parent %}`
@@ -700,23 +742,30 @@ Set variables for reuse:
 <p>You save: {{ discount |> number(2) }}</p>
 ```
 
-Assigned variables are scoped to the current template and blocks.
+Assigned names live in the render's single scope, so they stay visible for the rest
+of the template — including after an `{% if %}`, a `{% for %}`, a `{% block %}` or
+an `{% include %}`. A name assigned inside a loop keeps its last value and is not
+cleared when the loop ends; the loop variable itself is, because it is bound to a
+PHP local rather than to the scope.
+
+There is no `{% with %}` block to open a nested scope; see
+[Deliberate Differences](10-divergences.md#non-goals).
 
 ### Template Inheritance
 
 #### Extends
 
-Extend a parent layout:
+Extend a parent template:
 
 ```twig
 {% extends "layouts/main" %}
 ```
 
-Must be the first directive in the template (before any output).
+This must be the first directive, before any output.
 
 #### Blocks
 
-Define overridable sections:
+Define sections that child templates can override:
 
 **Parent template** (`layouts/main.clarity.html`):
 
@@ -757,11 +806,11 @@ Define overridable sections:
 {% endblock %}
 ```
 
-Blocks not overridden in the child will use the parent's default content.
+Unchanged blocks use the parent's default content.
 
 #### Parent Block Fallback
 
-Inside an overriding child block, use `{% parent %}` to inline the parent block's content at that exact position during compilation:
+Use `{% parent %}` inside an overriding child block to insert the parent's content:
 
 ```twig
 {% extends "layouts/main" %}
@@ -771,13 +820,13 @@ Inside an overriding child block, use `{% parent %}` to inline the parent block'
 {% endblock %}
 ```
 
-If the parent block contains `My Website`, the compiled result is `Admin | My Website`.
+If the parent block contains `My Website`, this renders `Admin | My Website`.
 
-Rules:
+`{% parent %}`:
 
-- Use `{% parent %}` only inside a child block that overrides a parent block.
-- It resolves at compile time and may appear more than once in a block.
-- In multi-level inheritance, it refers to the **immediate** parent block.
+- Is valid only in an overriding child block.
+- Resolves at compile time and may appear multiple times.
+- Refers to the immediate parent in multi-level inheritance.
 
 ### Includes
 
@@ -795,9 +844,10 @@ Include another template, sharing the current variable scope:
 {% include "partials/footer" %}
 ```
 
-Included templates are inlined at compile time.
+Static includes are inlined at compile time.
 
-> **Tip:** Static includes can act as macro libraries. If an included template defines macros, include it before calling those macros in the parent template.
+> Static includes can provide macros; include the macro library before calling its
+> macros.
 
 #### Include with Namespaces
 
@@ -806,7 +856,8 @@ Included templates are inlined at compile time.
 {% include "emails::header" %}
 ```
 
-See [Advanced Topics](04-advanced-topics.md#named-namespaces-addnamespace) for namespace configuration.
+See [Advanced Topics](04-advanced-topics.md#named-namespaces-addnamespace) for
+namespace configuration.
 
 ## Operators
 
@@ -848,8 +899,8 @@ See [Advanced Topics](04-advanced-topics.md#named-namespaces-addnamespace) for n
 
 ### Tests
 
-Twig-style tests read as words and compile to registered callables, so they work
-under every policy. They can be used anywhere a boolean is expected.
+Tests use word-based syntax and registered callables, so they work under every
+policy. Use them wherever a boolean expression is accepted.
 
 ```twig
 {# membership — value in a list, substring in a string, key in a mapping #}
@@ -871,8 +922,8 @@ under every policy. They can be used anywhere a boolean is expected.
 {% if value is iterable %}…{% endif %}
 ```
 
-The **absence-tolerant** tests answer without reading their operand, so they are
-safe on a name that was never passed to the template:
+These tests do not read their operand, so they are safe for names not passed to the
+template:
 
 ```twig
 {% if name is defined %}…{% endif %}
@@ -882,13 +933,11 @@ safe on a name that was never passed to the template:
 {% if items is not empty %}…{% endif %}
 ```
 
-`nil` is accepted anywhere `null` is, in both the value and the test position:
+`nil` is an alias for `null`, including in tests:
 `{{ nil }}`, `{{ x is nil }}`, `{{ x ?? nil }}` and `{{ f(nil) }}` all work.
 
-**`is defined` asks whether a name holds a value other than `null`.** A name
-that was passed as `null` is reported as **not** defined, because the probe is
-PHP's `isset()`. Use `is null` to ask about the value instead; the two together
-still separate all three states:
+**`is defined` is equivalent to PHP's `isset()`:** absent and `null` values are
+both undefined. Use `is null` to test the value:
 
 | `user`     | `user is defined` | `user is null` |
 | ---------- | ----------------- | -------------- |
@@ -896,8 +945,7 @@ still separate all three states:
 | `null`     | `false`           | `true`         |
 | `'x'`, `0` | `true`            | `false`        |
 
-A test is an ordinary expression, so it composes with `and`, `or`, `not`, the
-ternary, and filters:
+Tests compose with logical operators, ternaries, and filters:
 
 ```twig
 {% if role in user:roles and user is not null %}…{% endif %}
@@ -1016,8 +1064,7 @@ Returns the right value if the left is null or undefined.
 ### Cast Syntax
 
 A PHP-style cast prefix converts a value's type. It is equivalent to the
-[cast filters](02-filters-and-functions.md#type-cast-filters), written in PHP
-syntax:
+[cast filters](02-filters-and-functions.md#type-cast-filters):
 
 ```twig
 {{ (int) x }}                    {# same as {{ x |> int }}        #}
@@ -1031,9 +1078,8 @@ syntax:
 The available types are `int`, `float`, `string`, `bool`, `array` and `object`.
 `object` converts a scalar or an array into an object.
 
-The operand is a single value: a name, a chain (`(int) user:age`), an index
-(`(int) x[0]`), a literal (`(int) -5`), a parenthesized expression
-(`(int) (10 + 5)`), or another cast. Casts can be nested:
+The operand may be a name, chain, index, literal, parenthesized expression, or
+another cast:
 
 ```twig
 {{ (int) (float) x }}            {# 3.9 -> 3 #}
@@ -1047,9 +1093,9 @@ A cast can be followed by a pipe:
 
 #### Cast or parenthesized expression
 
-`(int)` and `(a)` have the same shape. The parser decides by what follows the
-closing parenthesis: if the parenthesized name is a cast type and an operand
-follows, it is a cast. Whitespace between the `)` and the operand is optional.
+The parser distinguishes casts from parenthesized expressions by the token after
+the closing parenthesis. A cast type followed by an operand is a cast; whitespace
+is optional.
 
 | Expression    | Reading                                   |
 | ------------- | ----------------------------------------- |
@@ -1064,13 +1110,12 @@ follows, it is a cast. Whitespace between the `)` and the operand is optional.
 | `(a) ? b : c` | not a cast: `?` cannot start an operand   |
 | `(a) x`       | not a cast: existing reading is unchanged |
 
-An operand can start with an identifier, `$`, a quote, a digit, `(`, `[`, `{`,
-or a sign directly before a number. Otherwise the existing reading applies, so
-`{{ (a) }}`, `{{ (a + b) }}`, `{% if (a) %}` and `{{ (a) ? b : c }}` compile as
-before. Names that are not cast types are never treated as casts.
+Operands can begin with an identifier, `$`, quote, digit, `(`, `[`, `{`, or a sign
+directly before a number. Other parenthesized expressions keep their existing
+meaning. Names that are not cast types are never treated as casts.
 
-A `-` is a sign only when a digit or `.` follows it directly. This is why
-`(int) -5` is a cast and `(a) - 5` is subtraction.
+`-` is a sign only when immediately followed by a digit or `.`; thus `(int) -5` is
+a cast, while `(a) - 5` is subtraction.
 
 ### Collection Literals
 
@@ -1090,8 +1135,8 @@ A `-` is a sign only when a digit or `.` follows it directly. This is why
 {{ person:name }} {{ person["age"] }}
 ```
 
-A brace literal is an ARRAY, not an object. `{{ person.name }}` on the map above
-throws `Cannot read property "name" on array` — the strictness described under
+A brace literal is an array, not an object. Reading `person.name` from the map
+above raises `Cannot read property "name" on array`; see
 [Variable Access](#variable-access).
 
 **Object literals** — prefix the literal with the `object` cast. Inside it, a
@@ -1104,8 +1149,8 @@ nested brace literal is another object literal, at any depth:
 {{ person.address.city }}    {# Rome — no cast needed at the nested level #}
 ```
 
-This is a literal, so it costs nothing at runtime. It is also lexical, which
-keeps two neighbouring spellings meaning exactly what they read as:
+The cast also applies to nested brace literals. An uncast brace literal remains a
+map:
 
 | Spelling                          | Meaning                                        |
 | --------------------------------- | ---------------------------------------------- |
@@ -1136,7 +1181,7 @@ An array element is always a value, even inside an object literal:
 
 #### vars()
 
-Returns all current template variables:
+Returns the current template variables:
 
 ```twig
 {% set allVars = vars() %} {{ allVars |> json }}
@@ -1151,12 +1196,10 @@ Dynamically render another template at runtime:
 {{ include(templateName, variables) }}
 ```
 
-Unlike the `{% include %}` directive, this function:
+Unlike `{% include %}`, this function:
 
-- Renders at runtime
-- Can use dynamic template names
-- Returns the rendered markup directly
-- Accepts custom context variables
+- Renders at runtime and accepts dynamic template names.
+- Returns rendered markup and accepts custom context variables.
 
 Example:
 
@@ -1170,7 +1213,7 @@ See [Filters and Functions](02-filters-and-functions.md) for custom functions.
 
 ## Comments
 
-Comments are removed during compilation and don't appear in output:
+Comments are stripped during compilation and never rendered:
 
 ```twig
 {# This is a comment #}
@@ -1181,9 +1224,8 @@ Comments are removed during compilation and don't appear in output:
 
 ### Context Hints
 
-`@context` annotations in comments set the auto-escaping mode for following
-expressions. Clarity also detects context inside `<script>` and `<style>` tags;
-use an annotation to override the detected mode:
+`@context` annotations set the escaping mode for following expressions. Clarity
+also detects `<script>` and `<style>` contexts; use an annotation to override it:
 
 ```twig
 {# @context js #}
@@ -1196,18 +1238,18 @@ use an annotation to override the detected mode:
 
 Available contexts:
 
-| Context | Escaping applied to output expressions                        |
-| ------- | ------------------------------------------------------------- |
-| `html`  | `htmlspecialchars()` (default)                                |
-| `js`    | quoted tag → escaped string content; unquoted tag → complete JSON literal |
-| `css`   | Cast to `(string)` — no HTML escaping                         |
+| Context | Output escaping |
+| --- | --- |
+| `html` | `htmlspecialchars()` (default) |
+| `js` | Quoted tags emit escaped string content; unquoted tags emit a JSON literal. |
+| `css` | Cast to `(string)`; no HTML escaping. |
 
-> **Tip:** Clarity automatically switches context when it encounters `<script>` or `<style>` tags in the template. Use `{# @context … #}` when the auto-detection isn't sufficient (e.g. inside a string literal that contains a tag-like pattern).
+> Clarity detects `<script>` and `<style>` tags. Use `{# @context … #}` when that
+> detection is insufficient, such as inside a string containing tag-like text.
 
 #### Inside `<script>`: two forms, chosen by the position
 
-A script interpolation has two output forms, and where the tag sits selects
-between them:
+In `<script>`, interpolation output depends on whether the tag is quoted:
 
 ```twig
 <script>
@@ -1216,7 +1258,7 @@ var obj  = {{ user }};          {# -> var obj  = {"name":"Ada"};  JSON literal  
 </script>
 ```
 
-**Quoted** — you write the quotes, and the value arrives as escaped *content*:
+**Quoted:** quotes are part of the template; the value is escaped string content.
 
 ```twig
 <script>
@@ -1225,8 +1267,8 @@ var text = "hi {{ user.name }}";{# -> var text = "hi Ada"; #}
 </script>
 ```
 
-**Unquoted** — the value is a complete JSON literal, so strings arrive already
-quoted and numbers, booleans and arrays stay themselves:
+**Unquoted:** the value is emitted as a JSON literal, preserving strings, numbers,
+booleans, and arrays:
 
 ```twig
 <script>
@@ -1237,17 +1279,13 @@ var config = {{ config }};           {# -> var config = {"a":1};    #}
 </script>
 ```
 
-No coercion is needed in either direction: `Number(…)`, `=== '1'` and
-`JSON.parse(…)` are no longer required, though `JSON.parse('{{ x |> json |> raw }}')`
-still works if you prefer it.
+This avoids conversions such as `Number(…)`, `=== '1'`, and `JSON.parse(…)`.
+`JSON.parse('{{ x |> json |> raw }}')` remains available.
 
-##### The risk, stated plainly
+##### Classification behavior
 
-Choosing between two forms means the choice can be wrong, and a wrong choice
-changes what is rendered. That is the price of allowing both forms; it was taken
-because an unquoted tag is the natural way to write a number or a JSON payload.
-
-What keeps it safe is that a misjudgement fails **loudly**, never silently:
+Clarity classifies each tag as quoted string content or an unquoted JSON value.
+Misclassification can change the result or produce invalid JavaScript:
 
 | Misjudgement | Output | Result |
 | --- | --- | --- |
@@ -1255,16 +1293,15 @@ What keeps it safe is that a misjudgement fails **loudly**, never silently:
 | code tag read as string | `var x = {{ n }};` → `var x = 3;` inside a string position | escaped content, still a valid literal |
 | a number, either way | `3` and the content of `3` are both `3` | identical, by design |
 
-And measured, not assumed: across 72 combinations of both forms and hostile values
-(quotes, backticks, `${…}`, `</script>`, newlines, NUL bytes, BOM, emoji) every
-rendered script is valid JavaScript, and no value containing `;alert(1)` became
-code — in either form, and with comments, regex literals and template literals
-before it.
+Tests across 72 combinations of both forms and hostile values (quotes, backticks,
+`${…}`, `</script>`, newlines, NUL bytes, BOM, and emoji) produced valid JavaScript;
+no value containing `;alert(1)` became code, including with preceding comments,
+regular expressions, and template literals.
 
 ##### Positions that are rejected
 
-A tag inside a regular expression or directly inside a template literal has no
-sane output form, so both are a compile error:
+Tags inside regular expressions or template-literal text have no valid output form
+and cause a compile error:
 
 ```twig
 <script>
@@ -1274,14 +1311,13 @@ var ok = `${ {{ v }} }`;{# fine: back inside JavaScript, so JSON literal #}
 </script>
 ```
 
-`raw` keeps its universal meaning (verbatim, no escaping) in every context, which
-is what lets it bypass all of the above: `{{ x |> json |> raw }}` is emitted
-untouched, quoted or not.
+`raw` remains unescaped in every context. For example,
+`{{ x |> json |> raw }}` is emitted unchanged.
 
 ##### What the scan understands
 
-The scanner reads JavaScript's own comments, regular expressions and template
-literals, so a quote in prose is never mistaken for a delimiter:
+The scanner recognizes JavaScript comments, regular expressions, and template
+literals, so quotes inside them are not treated as delimiters:
 
 ```twig
 <script>
@@ -1292,15 +1328,14 @@ var d = a / 2; var s = "{{ value }}";  {# division, not a regex #}
 </script>
 ```
 
-Two known limits, both confined to one line because a raw line break cannot occur
-inside a JS string literal:
+Known limitations:
 
 - `` `{{ value }}` `` — a tag in template-literal text is rejected (see above);
-- a comment opener split across two text segments (a `/` ending one segment and a
-  `*` starting the next). Move the expression and the check passes.
+- a comment opener split across text segments (a `/` ending one segment and `*`
+  starting the next). Moving the expression avoids this case.
 
-The scan is deliberately fail-safe: a wrong guess can only reject a template that
-would have worked, never emit a bare value into a script.
+In ambiguous cases, the scanner may reject a valid template rather than choose an
+unsafe output form.
 
 ## Complex Examples
 
@@ -1383,23 +1418,37 @@ Without the cast, the same literal is a map and `userData.fullName` is an error
 | `{% elseif condition %}`                    | Alternative condition       |
 | `{% else %}`                                | Fallback case               |
 | `{% endif %}`                               | End conditional             |
-| `{% for item in array %}`                   | Loop over array             |
+| `{% for item in array %}`                   | Loop over a sequence        |
 | `{% for key, value in array %}`             | Loop with key variable      |
 | `{% for i in start..end %}`                 | Range loop (inclusive end)  |
 | `{% for i in start...end %}`                | Range loop (exclusive end)  |
+| `{% for x in list if cond %}`               | Loop, filtering per iteration |
 | `{% else %}` (inside a loop)                | Runs when the loop is empty |
+| `{% elsefor %}`                             | The same, unambiguously     |
+| `{% break %}` / `{% continue %}`            | Leave / skip an iteration   |
+| `{% break 2 %}` / `{% continue 2 %}`        | Leave / skip N levels (PHP's rule) |
 | `{% endfor %}`                              | End loop                    |
+| `{% switch expr %}` … `{% endswitch %}`     | Multi-way branch            |
+| `{% case expr %}` / `{% default %}`         | Switch labels               |
+| `{% autoescape false %}` … `{% endautoescape %}` | Set a block's autoescape mode |
+| `{% verbatim %}` … `{% endverbatim %}`      | Literal text, tags included |
+| `{% do expr %}`                             | Evaluate, print nothing     |
 | `{% set variable = value %}`                | Variable assignment         |
+| `{% set a = 1, b = 2 %}`                    | Several assignments         |
+| `{% set n += 1 %}`                          | Compound assignment         |
 | `{% extends "template" %}`                  | Inherit from layout         |
 | `{% block name %}...{% endblock %}`         | Define/override block       |
 | `{% include "template" %}`                  | Include another template    |
 | `{% macro name(params) %}...{% endmacro %}` | Define a reusable macro     |
 | `{% call name(args) %}`                     | Call a macro                |
 | `{% call name(a, b: value) %}`              | Call a macro with a named argument (skips middle optionals) |
+| `{% call name() %}…{% endcall %}`           | Call with a `{% caller %}` body |
 | `{% macro name(a, b = value) %}`            | Macro with a default value  |
+| `{% caller %}`                              | Inline the call-site body   |
 | `{% parent %}`                              | Inline parent block content |
 | `{# comment #}`                             | Template comment            |
 | `{# @context js\|css\|html #}`              | Switch escaping context     |
+
 
 ### Operator Summary
 
@@ -1410,7 +1459,9 @@ Without the cast, the same literal is a map and `userData.fullName` is an error
 | Tests         | `in` `not in` `is defined` `is null` `is empty` `is iterable`  |
 |               | `is even` `is odd` `starts with` `ends with` `matches`         |
 |               | `divisible by` `same as`                                       |
-| Arithmetic    | `+` `-` `*` `/` `%`                                            |
+| Type tests    | `is numeric` `is scalar` `is string` `is integer` `is float`   |
+|               | `is boolean` `is array` `is object` `is callable`              |
+| Arithmetic    | `+` `-` `*` `/` `%` `**`                                       |
 | Bitwise       | `band` `bor` `bxor` `bnot` `blsh` `brsh` `&` `^` `~` `<<` `>>` |
 | String        | `~` (concatenation)                                            |
 | Ternary       | `condition ? true : false`                                     |

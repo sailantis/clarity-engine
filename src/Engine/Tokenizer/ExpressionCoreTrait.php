@@ -99,8 +99,16 @@ trait ExpressionCoreTrait
 
         // `raw` and `escape` both cancel the automatic wrapper; the difference is
         // that `escape` has already applied it (in buildFilterCall()).
-        if ($this->autoEscape) {
+        //
+        // An enclosing `{% autoescape %}` block overrides the DEFAULT only, so it
+        // can turn escaping on for a value that would otherwise be raw, or off
+        // inside an escaped page. `raw` / `escape` still win, because those are the
+        // author being explicit about this one expression.
+        if ($this->autoEscape && ($this->autoEscapeOverride ?? true)) {
             $phpExpr = $this->escapeExpression($phpExpr);
+        } elseif ($this->autoEscape && $this->autoEscapeOverride === false) {
+            // A block turned escaping off: emit the value as a string.
+            $phpExpr = '(string)(' . $phpExpr . ')';
         }
 
         return $phpExpr;
@@ -836,6 +844,19 @@ trait ExpressionCoreTrait
                             continue;
                         }
                         $context = \substr($expr, \max(0, $start - 10), \min(60, $len - $start + 10));
+                        // `caller` is not a function: it is a slot, spelled
+                        // `{% caller %}`. Reaching here means the author wrote it as a
+                        // value, where it can never work. Saying so is far more useful
+                        // than the generic message, which sends them looking for a
+                        // policy rule that has nothing to do with it.
+                        if (\strtolower($token) === 'caller') {
+                            throw new ClarityException(
+                                "'caller' is not a function: it is a slot directive. Write "
+                                    . "'{% caller %}', which inlines the body the "
+                                    . "'{% call %}…{% endcall %}' supplied."
+                            );
+                        }
+
                         throw new ClarityException(
                             "Call to unregistered function '{$token}()' in context '{$context}'. "
                                 . "Grant the 'phpFunctions' rule to allow PHP function calls, then add the name "

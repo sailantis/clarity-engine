@@ -6,7 +6,7 @@ Extracted from Clarity\Engine\Tokenizer to keep each file small. See that class 
 
 ## Public methods
 
-### tokenize() · <small>[🗎](../../src/Engine/Tokenizer/SegmentScannerTrait.php#L34)</small>
+### tokenize() · <small>[🗎](../../src/Engine/Tokenizer/SegmentScannerTrait.php#L41)</small>
 
 `public function tokenize(string $source): array`
 
@@ -20,6 +20,13 @@ one (`{{ user{k}}}` closes after `user{k}`, not after `user{k`).
 Each element is an array keyed by the KEY_TYPE, KEY_CONTENT and KEY_LINE
 constants. The type is TEXT, OUTPUT, BLOCK or COMMENT. The line is the
 1-based line where the segment starts.
+
+KEY_START and KEY_END give the segment's half-open byte range in $source.
+They exist so a caller can cut the source exactly — the pre-scan passes
+remove inheritance and macro tags by byte range, which keeps the surviving
+text byte-identical and every line number intact. A TEXT segment that was
+whitespace-collapsed still reports its ORIGINAL extent, so slicing by
+offsets never loses a newline the line arithmetic depends on.
 
 **Parameters**
 

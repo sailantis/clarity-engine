@@ -39,6 +39,7 @@ trait CompilerCoreTrait
         $this->ifDepth          = 0;
         $this->forElseSeq       = 0;
         $this->forHeaderPending = false;
+        $this->breakLevel       = [];
         $this->localVars        = [];
         $this->tokenizer->setLocalVars([]);
         $this->dynamicBindings  = [];
@@ -50,6 +51,17 @@ trait CompilerCoreTrait
         $this->extendsStack         = [];
         $this->compileStack         = [];
         $this->resetDirectiveStack();
+        // Construct stacks must not survive a compile. The engine reuses one
+        // Compiler instance, and an aborted compile (a template error part-way
+        // through a switch, autoescape or call) would otherwise leave its stack
+        // behind and misreport the NEXT compile — including making unrelated
+        // `{% break %}` levels look deeper than they are.
+        $this->switchStack     = [];
+        $this->autoEscapeStack = [];
+        $this->callerStack     = [];
+        $this->callerSlots     = [];
+        $this->slotSeq         = 0;
+        $this->tagMaps         = [];
         $this->mappedSourcePath     = null;
         $this->mappedSourceLineBase = 1;
         $this->mappedMergedLineBase = 1;
@@ -77,11 +89,43 @@ trait CompilerCoreTrait
             throw new ClarityException($e->getMessage(), $templateName);
         }
 
-        // Resolve extends before anything else
-        $source = $this->resolveExtends($source, $templateName);
+        // Block structure is validated on the whole template, before inheritance
+        // starts cutting it up, so every diagnostic points at the author's line.
+        $this->withLocation(
+            function () use ($source, $templateName): void {
+                $this->assertBlockStructure($source, $templateName);
+            },
+            $templateName,
+            0
+        );
 
-        // Pre-scan: extract macro definitions and strip them from source.
-        $this->extractMacros($source, $templateName);
+        // Resolve extends before anything else. The pre-scan now scans tags, and
+        // an unclosed tag is a SCANNING error that carries a line but no template
+        // name, so this is wrapped to attach the template like every other step.
+        $source = $this->withLocation(
+            fn() => $this->resolveExtends($source, $templateName),
+            $templateName,
+            0
+        );
+
+        // Pre-scan: macro definitions first, because a macro body may contain a
+        // `{% call %}` with a caller body. `extractCallerBodies()` then captures
+        // slot bodies against the full macro table.
+        $this->withLocation(
+            function () use (&$source, $templateName): void {
+                $this->extractMacros($source, $templateName);
+            },
+            $templateName,
+            0
+        );
+
+        $this->withLocation(
+            function () use (&$source, $templateName): void {
+                $this->extractCallerBodies($source, $templateName);
+            },
+            $templateName,
+            0
+        );
 
         // The class name includes a digest of the complete emitted source.
         // Resolving it after code generation makes unchanged compiles reuse the

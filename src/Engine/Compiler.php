@@ -45,7 +45,7 @@ class Compiler
      * Bump when compiler changes alter emitted PHP independently of policy.
      * Policy changes are tracked by the compiled class's policy digest.
      */
-    public const COMPILER_VERSION = 34;
+    public const COMPILER_VERSION = 36;
 
     /**
      * Reserved prefix for PHP variables bound by the engine, such as `__c_va`
@@ -71,11 +71,6 @@ class Compiler
      * output to reuse its class name.
      */
     private const CLASS_NAME_DIGEST_TOKEN = 'CLARITYDIGEST0';
-
-    /**
-     * Match the bare `{% parent %}` tag used to inline the parent block.
-     */
-    private const PARENT_PLACEHOLDER_RE = '/\{%-?\s*parent\s*-?%\}/s';
 
     private Tokenizer $tokenizer;
 
@@ -118,6 +113,72 @@ class Compiler
 
     /** Counter for generated for-else flags. */
     private int $forElseSeq = 0;
+
+    /** Counter for `{% call %}` slot sentinels. */
+    private int $slotSeq = 0;
+
+    /**
+     * `{% call %}` slots captured by `extractCallerBodies()`, keyed by sentinel.
+     *
+     * A slot is a macro call plus the body the caller supplied, which the macro
+     * can render with `{% caller %}`.
+     *
+     * @var array<string, array{call:string, body:string, file:string, line:int}>
+     */
+    private array $callerSlots = [];
+
+    /**
+     * Open `{% autoescape %}` decisions, innermost last.
+     *
+     * A `null` entry means "no block was open", which is what the closer restores.
+     *
+     * @var list<bool|null>
+     */
+    private array $autoEscapeStack = [];
+
+    /**
+     * Open `{% switch %}` constructs, innermost last.
+     *
+     * `labels` counts `case`/`default` so a label-less switch can be reported at
+     * its own line instead of failing inside PHP. `level` is the PHP `break` level
+     * the switch occupies (see {@see Compiler::$breakLevel}), because `break N` and
+     * `switch` share one numbering in PHP.
+     *
+     * @var list<array{labels:int, tplLine:int, level:int}>
+     */
+    private array $switchStack = [];
+
+    /**
+     * PHP `break`/`continue` levels emitted so far, in open order, innermost last.
+     *
+     * Every `foreach`/`for`/`switch` PHP statement the compiler emits pushes one
+     * entry; `if` pushes none, because PHP does not number it. That makes the
+     * entry's index the level PHP gives it, which is what `{% break 2 %}` has to
+     * agree with: an emitted level deeper than this list is a PHP *compile* fatal
+     * ("Cannot 'break' N levels"), so it can never be caught at render time.
+     *
+     * A loop's `{% else %}` branch closes its PHP loop before the branch body, and
+     * that entry is popped here, so `{% break %}` there is refused by the same
+     * check that refuses it outside a loop.
+     *
+     * `{% for … if cond %}` emits an extra `if (…):` which is NOT an entry: PHP
+     * does not count `if`, so counting it would make every level off by one.
+     *
+     * @var list<string> 'for' | 'foreach' | 'switch'
+     */
+    private array $breakLevel = [];
+
+    /**
+     * Open `{% call … %}` constructs that supply a caller body, innermost last.
+     *
+     * A `{% call %}` with a body is a SLOT: the macro body is inlined, and where it
+     * writes `{% caller %}` the caller's body is inlined instead. The entry holds
+     * the body's source and the template it came from, so the body compiles in the
+     * CALLER's scope (it is the caller's code) while seeing the macro's parameters.
+     *
+     * @var list<array{body:string, file:string, line:int}>
+     */
+    private array $callerStack = [];
 
     /**
      * True after emitting a loop header until its line is recorded.

@@ -153,27 +153,11 @@ trait DirectiveSupportTrait
         'for', 'endfor',
         'set', 'extends', 'block', 'endblock',
         'include', 'php', 'call', 'parent',
+        // `caller` is the slot directive. A macro of that name would be shadowed by
+        // the builtin inside any `{% call %}…{% endcall %}`, which is worse than
+        // refusing the name outright.
+        'caller',
     ];
-
-    /**
-     * A macro tag: the opening `{% macro NAME(params) %}` form, and the closing
-     * `{% endmacro %}`.
-     *
-     * The opening form's name and parameter list are optional in the pattern so
-     * that a bare `{% macro %}` is SEEN and refused, rather than skipped and left
-     * to fail later as something else. The `@` is matched for the same reason:
-     * `{% macro @name %}` is the removed spelling, and recognising it here is what
-     * lets the scan refuse it with a message naming the replacement.
-     *
-     * The parameter list is matched LAZILY, up to the `)` that closes the tag, so
-     * a default value may itself contain a call: `{% macro m(a = url("/x")) %}`
-     * ends at the second `)`, not the first. A `%}` cannot occur inside the list,
-     * which stops a definition missing its `)` from swallowing the tags after it.
-     *
-     * The tag is matched by named group rather than by number, because whichever
-     * alternative matched leaves the other's groups unset.
-     */
-    private const MACRO_TAG_RE = '/\{%-?\s*(?:(?P<end>endmacro)\s*-?%\}|macro(?:\s+(?P<at>@)?(?P<name>[a-zA-Z_][a-zA-Z0-9_]*)\s*\((?P<params>(?:(?!%\}).)*?)\))?\s*-?%\})/s';
 
     // -------------------------------------------------------------------------
     // Macros
@@ -183,15 +167,12 @@ trait DirectiveSupportTrait
      * Scan $source for `{% macro NAME(params) %}...{% endmacro %}` definitions,
      * store them in $this->macros, and strip the definitions from the source.
      *
-     * The definitions are matched textually rather than lexed. A macro body is
-     * spliced inline at each call site ({@see compileMacroCall()}), so it is never
-     * compiled where it is written; holding the body aside as text and leaving
-     * nothing behind is what makes the definition cost nothing at the point it is
-     * declared.
-     *
-     * Removing the definition has to reproduce what the tokenizer would have done
-     * with it, because the tokenizer never sees it; the trim rules are on
-     * {@see scanMacros()}.
+     * Structure comes from the tag list, so a `{% macro %}` inside a comment is
+     * not a definition and a `{% endmacro %}` inside a string cannot close one.
+     * A macro body is spliced inline at each call site
+     * ({@see compileMacroCall()}), so it is never compiled where it is written;
+     * holding the body aside as text and leaving nothing behind is what makes the
+     * definition cost nothing at the point it is declared.
      *
      * @param string $source       Merged template source (mutated in place).
      * @param string $templateName Logical name, for the location of a bad definition.
@@ -202,135 +183,82 @@ trait DirectiveSupportTrait
             return;
         }
 
-        $body = '';
-        $after = 0;
-        // Whitespace control carried from the last removed definition's closing
-        // tag to the text that follows it; one of the two is always pending once
-        // a definition has been removed.
-        $trimTail = false;
-        $this->scanMacros($source, 0, $templateName, $body, $after, $trimTail);
-
-        if ($after === 0) {
+        // `extractMacros()` already guards on `macro`; this is the pass that
+        // needs no guard because it is only reached when the word exists.
+        $map  = $this->tagMap($source);
+        $tags = $map->blocks(['macro', 'endmacro']);
+        if ($tags === []) {
             return;
         }
 
-        $tail = \substr($source, $after);
-        $source = $body . ($trimTail
-            ? \ltrim($tail, " \t\r\n")
-            : self::stripOneLineBreakAfterTag($tail));
-    }
+        $body      = '';
+        $pos       = 0;
+        $after     = 0;
+        $trimTail  = false;
+        $open      = null;
 
-    /**
-     * Walk $source from $from for macro definitions and splice them out of it.
-     *
-     * The scan pairs `macro` against `endmacro` rather than taking the next
-     * `{% endmacro %}` it sees. Pairing is what makes a definition missing its own
-     * `{% endmacro %}` report THAT, instead of silently swallowing the next
-     * definition's closing tag and blaming the file for a stray one.
-     *
-     * A definition inside another definition's body is refused. It would read as a
-     * private helper, but the scan is textual and flat, so the name would be
-     * registered exactly like a top-level one and callable from anywhere — the
-     * nesting would promise a scope that does not exist.
-     *
-     * A definition at this level is removed from the text: its body is recorded as
-     * a macro, and nothing is left where it stood. The text before it is appended
-     * to $body unchanged. Only the trims on the closing tag apply: a definition is
-     * an ordinary `{% %}` tag, so it does not trim the text before it. The
-     * closing `{% endmacro %}` may trim forward, and a definition whose
-     * `{% endmacro %}` is the last thing in the source still eats the break after it.
-     *
-     * The body's leading line break is kept: it belongs to the body, and the body
-     * is spliced in at the call site, so it lands between the call's own two tags
-     * rather than at the end of the output.
-     *
-     * @param int    $from     Offset to start scanning from.
-     * @param string $body     The text this level keeps, with definitions removed (appended to).
-     * @param int    $after    Offset just past the last definition removed.
-     * @param bool   $trimTail Out: whether the last removed definition's closing
-     *                         tag reaches forward into the text after it.
-     */
-    private function scanMacros(
-        string $source,
-        int $from,
-        string $templateName,
-        string &$body,
-        int &$after,
-        bool &$trimTail
-    ): void {
-        $regex = self::MACRO_TAG_RE;
-        $pos   = $from;
-
-        /** @var null|array{start:int,end:int,name:string,params:list<array{name:string,default:?string}>} */
-        $open = null;
-
-        while (\preg_match($regex, $source, $m, PREG_OFFSET_CAPTURE, $pos)) {
-            $tagStart = $m[0][1];
-            $tagEnd   = $tagStart + \strlen($m[0][0]);
-
-            if (($m['end'][0] ?? '') !== '') {
+        foreach ($tags as $tag) {
+            if ($tag->is('endmacro')) {
                 if ($open === null) {
                     throw new ClarityException(
                         "'{% endmacro %}' without a matching '{% macro %}'.",
                         $templateName,
-                        $this->sourceLineAtOffset($source, $tagStart)
+                        $tag->line
                     );
                 }
+
+                $macroBody = \substr($source, $open['end'], $tag->start - $open['end']);
+
+                // A macro body is spliced at its CALL SITE, so any `{% call %}…
+                // {% endcall %}` inside it belongs to that site, not to this one.
+                // Capture its slots here, against the body alone: the top-level
+                // pass never sees this text after extractMacros() removes it, and
+                // capturing against the whole template source (before this
+                // removal) would bind the inner call to the WRONG slot.
+                $this->extractCallerBodies($macroBody, $templateName);
 
                 $this->registerMacro(
                     $open['name'],
                     $open['params'],
-                    \substr($source, $open['end'], $tagStart - $open['end']),
+                    $macroBody,
                     $templateName,
                     $source,
                     $open['start']
                 );
 
                 $open     = null;
-                $pos      = $tagEnd;
-                $after    = $tagEnd;
-                $trimTail = \str_ends_with(\rtrim($m[0][0]), '-%}');
+                $pos      = $tag->end;
+                $after    = $tag->end;
+                $trimTail = self::hasTrimMarker($source, $tag, 'before-closer');
                 continue;
             }
 
-            if (($m['at'][0] ?? '') === '@') {
-                throw new ClarityException(
-                    "Macro definitions are spelled '{% macro name(params) %}': drop the '@'.",
-                    $templateName,
-                    $this->sourceLineAtOffset($source, $tagStart)
-                );
-            }
-
-            if (($m['name'][0] ?? '') === '') {
-                throw new ClarityException(
-                    "Empty '{% macro %}' tag: it needs a name, as in '{% macro card(title) %}'.",
-                    $templateName,
-                    $this->sourceLineAtOffset($source, $tagStart)
-                );
-            }
-
             if ($open !== null) {
+                $nestedName = $this->parseMacroTag($tag, $templateName)['name'];
+
                 throw new ClarityException(
-                    "Nested macro definitions are not supported: define '{$m['name'][0]}' at the "
+                    "Nested macro definitions are not supported: define '{$nestedName}' at the "
                         . 'top level, or in an included macro library.',
                     $templateName,
-                    $this->sourceLineAtOffset($source, $tagStart)
+                    $tag->line
                 );
             }
 
-            $chunk = \substr($source, $pos, $tagStart - $pos);
-            if ($tagStart + 2 <= \strlen($source) && $source[$tagStart + 2] === '-') {
+            $parsed = $this->parseMacroTag($tag, $templateName);
+
+            $chunk = \substr($source, $pos, $tag->start - $pos);
+            if (self::hasTrimMarker($source, $tag, 'after-opener')) {
                 $chunk = \rtrim($chunk, " \t\r\n");
             }
             $body .= $trimTail ? \ltrim($chunk, " \t\r\n") : $chunk;
 
             $open = [
-                'start'  => $tagStart,
-                'end'    => $tagEnd,
-                'name'   => $m['name'][0],
-                'params' => $this->parseMacroParams($m['params'][0] ?? '', $templateName, $source, $tagStart),
+                'start'  => $tag->start,
+                'end'    => $tag->end,
+                'name'   => $parsed['name'],
+                'params' => $this->parseMacroParams($parsed['params'], $templateName, $source, $tag->start),
             ];
-            $pos = $tagEnd;
+            $pos = $tag->end;
         }
 
         if ($open !== null) {
@@ -340,6 +268,60 @@ trait DirectiveSupportTrait
                 $this->sourceLineAtOffset($source, $open['start'])
             );
         }
+
+        if ($after === 0) {
+            return;
+        }
+
+        $tail   = \substr($source, $after);
+        $source = $body . ($trimTail
+            ? \ltrim($tail, " \t\r\n")
+            : self::stripOneLineBreakAfterTag($tail));
+    }
+
+    /**
+     * Whether a tag carries a whitespace-control `-` on the requested side.
+     *
+     * `after-opener` is the `-` of `{%-`, `before-closer` the `-` of `-%}`.
+     */
+    private static function hasTrimMarker(string $source, Tag $tag, string $side): bool
+    {
+        return $side === 'after-opener'
+            ? ($source[$tag->start + 2] ?? '') === '-'
+            : ($source[$tag->end - 3] ?? '') === '-';
+    }
+
+    /**
+     * Parse a `{% macro … %}` tag's content into a name and a raw parameter list.
+     *
+     * Refuses the removed `@`-prefixed spelling and a nameless tag here, so the
+     * message names the mistake instead of surfacing as a PHP error later.
+     *
+     * @return array{name: string, params: string}
+     *
+     * @throws ClarityException
+     */
+    private function parseMacroTag(Tag $tag, string $templateName): array
+    {
+        $rest = $tag->rest();
+
+        if ($rest !== '' && $rest[0] === '@') {
+            throw new ClarityException(
+                "Macro definitions are spelled '{% macro name(params) %}': drop the '@'.",
+                $templateName,
+                $tag->line
+            );
+        }
+
+        if (\preg_match('/^([A-Za-z_][A-Za-z0-9_]*)\s*(?:\((.*)\))?\s*$/s', $rest, $m) !== 1) {
+            throw new ClarityException(
+                "Empty '{% macro %}' tag: it needs a name, as in '{% macro card(title) %}'.",
+                $templateName,
+                $tag->line
+            );
+        }
+
+        return ['name' => $m[1], 'params' => $m[2] ?? ''];
     }
 
     /**
@@ -570,58 +552,75 @@ trait DirectiveSupportTrait
      *    only the region's LINE COUNT, which preserves the mapping of every
      *    following segment.
      *
-     * LIMITATION: the closing delimiter is found by a plain non-greedy match, so
-     * a literal `%}` inside the body ends the region early -- spell it `'%' . '}'`
-     * when that exact sequence is needed.
+     * LIMITATION: none any more. The body used to be found with a non-greedy
+     * regex, so a literal `%}` inside a PHP string ended the region early. The
+     * tag list comes from the scanner, which is quote-aware, so
+     * `{% php echo "100%}"; %}` now carries the whole statement.
      *
      * @param string $source Merged template source (mutated in place).
      */
     private function extractPhpBlocks(string &$source): void
     {
-        if (!\str_contains($source, '{%')) {
+        // Two cheap guards: no tag at all, or no `php` word at all. Most templates
+        // have neither, and this is what keeps them off the scan path entirely.
+        if (!self::mentions($source, '{%') || !self::mentions($source, 'php')) {
             return;
         }
 
-        // Deny BEFORE the scan, not while storing a body: the scan replaces each
-        // tag with a line-only sentinel, so a check inside it can no longer see
-        // where the tag was.  Asking here keeps the tag's own line, and makes
-        // this the single gate -- storePhpBlock() is unreachable while the
-        // rule is denied.
-        //
-        // The opener is matched exactly as the extraction below spells it, so the
-        // refusal covers precisely the tags extraction would have stored: an
-        // empty `{% php %}` is not a raw-PHP region and keeps its own message
-        // (raised by the code generator, which still sees the tag).
-        if (!$this->policy->allows('rawPhp')
-            && \preg_match('/\{%-?\s*php\s+(?!-?%\})/i', $source, $m, \PREG_OFFSET_CAPTURE)
-        ) {
-            [$file, $line] = $this->resolveOffsetLocation($source, $m[0][1]);
-            throw new ClarityException(
-                "'{% php %}' is not allowed by this policy. "
-                    . "Grant the 'rawPhp' rule to allow it.",
-                $file,
-                $line,
-                $this->templatePath($file)
-            );
+        $map  = $this->tagMap($source);
+        $tags = $map->allOf('php');
+
+        if ($tags === []) {
+            return;
         }
 
-        // The body must begin with a non-whitespace character, which is exactly
-        // what keeps an empty `{% php %}` opener out.  The lookahead rejects it
-        // before the body is scanned: without it, the non-greedy `(.+?)` would
-        // treat the opener's own `%}` as the start of a body and swallow the rest
-        // of the template as one (invalid) PHP statement.  It deliberately rejects
-        // only `%}` / `-%}`, so a lone `}` -- the closing brace of a brace-style
-        // block, `{% php } %}` -- is still a legal body.
-        $source = (string) \preg_replace_callback(
-            '/(\{%-?\s*php\s+(?!-?%\}))(.+?)(-?%\})/is',
-            function (array $m): string {
-                if (\trim($m[2]) === '') {
-                    return $m[0];
-                }
-                return $this->storePhpBlock($m[1], $m[2], \substr_count($m[0], "\n"));
-            },
-            $source
-        );
+        // Deny BEFORE storing a body: the scan replaces each tag with a sentinel,
+        // so a check inside it can no longer see where the tag was. Asking here
+        // keeps the tag's own line, and makes this the single gate --
+        // storePhpBlock() is unreachable while the rule is denied.
+        //
+        // An empty `{% php %}` is not a raw-PHP region and keeps its own message,
+        // raised by the code generator, which still sees the tag.
+        $replacements = [];
+        foreach ($tags as $tag) {
+            $body = $tag->rest();
+
+            if (\trim($body) === '') {
+                continue;
+            }
+
+            $raw = \substr($source, $tag->start, $tag->end - $tag->start);
+
+            if (!$this->policy->allows('rawPhp')) {
+                throw new ClarityException(
+                    "'{% php %}' is not allowed by this policy. "
+                        . "Grant the 'rawPhp' rule to allow it.",
+                    $this->resolveOffsetLocation($source, $tag->start)[0],
+                    $tag->line,
+                    $this->templatePath($this->resolveOffsetLocation($source, $tag->start)[0])
+                );
+            }
+
+            // The body's line offset is the number of line breaks the OPENER
+            // spans: `{% php` followed by a newline means the body starts one
+            // line below the tag. Getting this wrong shifts every reported line
+            // in a multi-line body by that amount.
+            $openerBreaks = \preg_match('/^\{%-?\s*php\s+/i', $raw, $m) === 1
+                ? \substr_count($m[0], "\n")
+                : 0;
+
+            $replacements[] = [
+                $tag->start,
+                $tag->end,
+                $this->storePhpBlock($raw, ' ' . $body, $openerBreaks),
+            ];
+        }
+
+        // Splice from the end so earlier offsets stay valid. The sentinel is
+        // emitted in place of the tag, so surrounding text is untouched.
+        foreach (\array_reverse($replacements) as [$start, $end, $sentinel]) {
+            $source = \substr($source, 0, $start) . $sentinel . \substr($source, $end);
+        }
     }
 
     /**
@@ -696,19 +695,15 @@ trait DirectiveSupportTrait
      * which is the only caller: it has to refuse before the sentinel exists, or
      * the offending tag has no position left to report.
      *
-     * @param string $openTag     The tag's opening portion, verbatim.
-     * @param string $bodyRaw     Body exactly as written, before the closing `%}`.
-     * @param int    $regionLines Line breaks the whole tag spans; the sentinel
-     *                            carries them so following segments stay aligned.
+     * @param string $rawTag  The whole tag as written, delimiters included.
+     * @param string $bodyRaw Body exactly as written, before the closing `%}`.
+     * @param int    $offset  Line breaks the OPENING portion spans — the line
+     *                        distance from the tag to its body's first line.
+     *                        Callers compute it; see {@see extractPhpBlocks()}.
      */
-    private function storePhpBlock(string $openTag, string $bodyRaw, int $regionLines): string
+    private function storePhpBlock(string $rawTag, string $bodyRaw, int $offset): string
     {
-        // Template line of the body's FIRST line, relative to the tag's line: the
-        // breaks the opening portion itself spans.  The body never starts with a
-        // break -- the `\s+` before it consumes them -- so the body's own
-        // indentation survives as written.
-        $offset = \substr_count($openTag, "\n");
-        $body   = \rtrim($bodyRaw);
+        $body = \rtrim($bodyRaw);
 
         // Give a complete statement its terminator, but never a fragment that
         // ends INSIDE a control structure: `if ($x) :`, `else:`, `{` and `}` are
@@ -722,11 +717,14 @@ trait DirectiveSupportTrait
         $token = '@@CLARITY_PHP_' . (++$this->phpBlockSeq) . '@@';
         $this->phpBlockBodies[$token] = ['body' => $body, 'offset' => $offset];
 
-        // Keep it a BLOCK tag so the tokenizer routes it to the block arm.  The
-        // region's newlines go INSIDE the tag (not after it): that preserves
-        // every following segment's original line number for the source map
-        // without turning the padding into output text.
-        return '{%' . $token . \str_repeat("\n", $regionLines) . '%}';
+        // Keep it a BLOCK tag so the tokenizer routes it to the block arm. The
+        // newlines go INSIDE the tag (not after it): that preserves every
+        // following segment's original line number for the source map without
+        // turning the padding into output text.
+        //
+        // Counted from the WHOLE original tag, because that is what the following
+        // segments need in order to keep their own line numbers.
+        return '{%' . $token . \str_repeat("\n", \substr_count($rawTag, "\n")) . '%}';
     }
 
     /**
@@ -737,6 +735,12 @@ trait DirectiveSupportTrait
      * deliberately loose about the closing parenthesis — {@see splitArgList()}
      * understands nesting and quotes, so a trailing `)` is the only thing that
      * can actually be wrong, and the hint handles that case.
+     */
+    /**
+     * Compile `{% call name(args) %}`, optionally with a caller body.
+     *
+     * With a body the whole construct was replaced by a single `call_slot` tag (see
+     * `extractCallerBodies()`), so this path only ever handles a body-less call.
      */
     private function compileMacroCallTag(
         string $rest,
@@ -795,6 +799,91 @@ trait DirectiveSupportTrait
     }
 
     /**
+     * Replace each `{% call … %}…{% endcall %}` block with a single composite tag.
+     *
+     * The caller body is a SLOT: it is compiled only where the macro writes
+     * `{% caller %}`, possibly zero or many times, so compiling it where it was
+     * written would be wrong.
+     *
+     * The whole span is replaced — opener, body and closer — by one tag carrying
+     * the call's arguments and the captured body. Doing it as one unit is what makes
+     * the ordering work: a separate `{% call %}` tag would have to expand the macro
+     * before the body's position was reached, and would have nothing to push.
+     *
+     * The replacement is the same width as the original, with newlines preserved, so
+     * every following line number survives.
+     *
+     * Called from the top-level pre-scan AND from `registerMacro()` for each macro
+     * body, because a macro body is spliced at its call site: a `{% call %}` written
+     * inside a definition belongs to that site, so capturing it against the whole
+     * template source would bind it to the wrong slot.
+     *
+     * @param string $source Merged template source (mutated in place).
+     */
+    private function extractCallerBodies(string &$source, string $templateName = ''): void
+    {
+        if (!self::mentions($source, 'call')) {
+            return;
+        }
+
+        $map   = $this->tagMap($source);
+        $calls = $map->pairs('call', 'endcall', false);
+
+        // A `{% call %}` with no `{% endcall %}` is NOT an error: that is the plain
+        // macro-call form. Only a paired call is a slot, which is exactly what
+        // `pairs()` returns. (A macro that writes `{% caller %}` while invoked
+        // without a body reports that at the `{% caller %}` itself.)
+        if ($calls === []) {
+            return;
+        }
+
+        // Sort by start offset so the rebuild below is a single forward pass over
+        // the ORIGINAL string. Nested spans are naturally inside their parent, and
+        // because nothing is spliced in place, offsets never shift.
+        \usort(
+            $calls,
+            static fn(array $a, array $b): int => $a[2]->start <=> $b[2]->start
+        );
+
+        $out     = '';
+        $cursor  = 0;
+
+        foreach ($calls as [ , , $open, $close]) {
+            // A nested call lies inside its parent's span; the parent's capture
+            // already includes it, and the parent body is re-scanned when it is
+            // compiled. Skipping it here keeps the outer replacement whole.
+            if ($open->start < $cursor) {
+                continue;
+            }
+
+            $token = '@@CLARITY_SLOT_' . (++$this->slotSeq) . '@@';
+
+            $this->callerSlots[$token] = [
+                'call' => $open->rest(),
+                'body' => $map->between($open, $close),
+                // A slot body gets its own unit identity. It is nested INSIDE the
+                // enclosing template's unit while it is compiled, and the
+                // compile-stack recursion guard would otherwise see the host name
+                // twice and report a phantom recursive include.
+                'file' => $templateName . '#slot#' . $token,
+                'line' => $open->line,
+            ];
+
+            // Keep the line count of the replaced span, so every following line
+            // number still matches the author's file.
+            $spanned = \substr_count(\substr($source, $open->start, $close->end - $open->start), "\n");
+
+            $out .= \substr($source, $cursor, $open->start - $cursor)
+                . '{% call_slot ' . $token . ' %}'
+                . \str_repeat("\n", $spanned);
+
+            $cursor = $close->end;
+        }
+
+        $source = $out . \substr($source, $cursor);
+    }
+
+    /**
      * Inline a macro call into the current output. Params become
      * PHP locals ($__c_m_paramName) scoped to the macro body.
      *
@@ -813,6 +902,8 @@ trait DirectiveSupportTrait
         int $tplLine,
         array &$lines
     ): void {
+        $this->assertNestingAllowed($sourcePath, $tplLine);
+
         if (!isset($this->macros[$name])) {
             throw new ClarityException("Call to undefined macro '{$name}'", $sourcePath, $tplLine);
         }

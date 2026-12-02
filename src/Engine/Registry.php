@@ -859,6 +859,19 @@ class Registry
         $this->callables['iterable'] = static fn(mixed $v): bool =>
             \is_array($v) || $v instanceof \Traversable;
 
+        // Type tests. Each delegates to the PHP predicate of the same question;
+        // `iterable` above deliberately keeps its own shape (array-or-Traversable)
+        // rather than `is_iterable()`, because that is the documented meaning here.
+        $this->callables['is_numeric']  = static fn(mixed $v): bool => \is_numeric($v);
+        $this->callables['is_scalar']   = static fn(mixed $v): bool => \is_scalar($v);
+        $this->callables['is_string']   = static fn(mixed $v): bool => \is_string($v);
+        $this->callables['is_integer']  = static fn(mixed $v): bool => \is_int($v);
+        $this->callables['is_float']    = static fn(mixed $v): bool => \is_float($v);
+        $this->callables['is_boolean']  = static fn(mixed $v): bool => \is_bool($v);
+        $this->callables['is_array']    = static fn(mixed $v): bool => \is_array($v);
+        $this->callables['is_object']   = static fn(mixed $v): bool => \is_object($v);
+        $this->callables['is_callable'] = static fn(mixed $v): bool => \is_callable($v);
+
         // Intercepted in the compiler (see Tokenizer::buildDefinedTest()); the
         // bodies are a last-resort fallback for direct call syntax.
         $this->callables['defined']  = static fn(mixed $v): bool => $v !== null;

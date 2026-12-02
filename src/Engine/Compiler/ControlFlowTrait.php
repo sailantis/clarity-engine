@@ -18,7 +18,7 @@ trait ControlFlowTrait
      * non-ASCII loop variable matches here. The first name also matches `.`.
      * registerVar() and Tokenizer::isIdentifier() check the names afterwards.
      */
-    private const RE_FOR_IN = '/^([a-zA-Z_\x80-\xff][a-zA-Z0-9_.\x80-\xff]*)(?:\s*,\s*([a-zA-Z_\x80-\xff][a-zA-Z0-9_\x80-\xff]*))?\s+in\s+(.+?)(?:(\.\.\.?)(.+?)(?:\s+step\s+(.+))?)?$/s';
+    private const RE_FOR_IN = '/^([a-zA-Z_\x80-\xff][a-zA-Z0-9_.\x80-\xff]*)(?:\s*,\s*([a-zA-Z_\x80-\xff][a-zA-Z0-9_\x80-\xff]*))?\s+in\s+(.+?)(?:(\.\.\.?)(.+?)(?:\s+step\s+(.+?))?)?(?:\s+if\s+(.+))?$/s';
 
     /**
      * Compile {% for item in list %} → PHP foreach.
@@ -34,6 +34,8 @@ trait ControlFlowTrait
      */
     private function compileFor(string $rest, string $sourcePath, int $tplLine): string
     {
+        $this->assertNestingAllowed($sourcePath, $tplLine);
+
         $rest = trim($rest);
 
         if (!\preg_match(self::RE_FOR_IN, $rest, $m)) {
@@ -63,8 +65,11 @@ trait ControlFlowTrait
                 'ifDepth'    => $this->ifDepth,
                 'headerLine' => -1,
                 'hasElse'    => false,
+                'filtered'   => false,
+                'level'      => -1,
             ];
             $this->forHeaderPending = true;
+            $this->forStack[\array_key_last($this->forStack)]['level'] = $this->pushBreakLevel('for');
 
             $rangeLines = [];
 
@@ -75,6 +80,18 @@ trait ControlFlowTrait
             }
 
             $rangeLines[] = "for ({$itemPhpVar} = {$start}; {$itemPhpVar} {$cmp} {$end}; {$itemPhpVar} += {$step}):";
+
+            // A range loop accepts `if` too. It wraps the body, so it is evaluated
+            // per iteration exactly as in the foreach form.
+            $rangeFilter = isset($m[7]) && trim($m[7]) !== ''
+                ? $this->withLocation(fn() => $this->tokenizer->processCondition(trim($m[7])), $sourcePath, $tplLine)
+                : null;
+
+            $this->forStack[\array_key_last($this->forStack)]['filtered'] = $rangeFilter !== null;
+
+            if ($rangeFilter !== null) {
+                $rangeLines[] = 'if (' . $rangeFilter . '):';
+            }
 
             return implode("\n", $rangeLines);
         }
@@ -114,19 +131,33 @@ trait ControlFlowTrait
             'ifDepth'    => $this->ifDepth,
             'headerLine' => -1,
             'hasElse'    => false,
+            'filtered'   => false,
+            'level'      => -1,
         ];
 
         // A later `{% else %}` appends the flag assignment to this loop's header
         // line; see compileElse().  Until then the header is exactly what it
         // would have been without for-else support.
         $this->forHeaderPending = true;
+        $this->forStack[\array_key_last($this->forStack)]['level'] = $this->pushBreakLevel('foreach');
 
-        if ($keyTplName !== null) {
+        $header = $keyTplName !== null
             // PHP's foreach binding is (key => value), so the key variable goes on the left. The template wrote (key, value), matching that order.
-            return "foreach ({$listExpr} as \${$keyTplName} => \${$itemTplName}):";
-        }
+            ? "foreach ({$listExpr} as \${$keyTplName} => \${$itemTplName}):"
+            : "foreach ({$listExpr} as \${$itemTplName}):";
 
-        return "foreach ({$listExpr} as \${$itemTplName}):";
+        // `{% for x in y if cond %}`: the condition is evaluated PER ITERATION,
+        // wrapping the body, which is what Twig 2 did too (`IfNode` around the
+        // body inside the `foreach`). The reading order then matches the code:
+        // "for each x in y, where cond". `{% elsefor %}` fires when the body never
+        // rendered, which is now unambiguous.
+        $filter = isset($m[7]) && trim($m[7]) !== ''
+            ? $this->withLocation(fn() => $this->tokenizer->processCondition(trim($m[7])), $sourcePath, $tplLine)
+            : null;
+
+        $this->forStack[\array_key_last($this->forStack)]['filtered'] = $filter !== null;
+
+        return $filter === null ? $header : $header . ' if (' . $filter . '):';
     }
 
     /**
@@ -154,8 +185,42 @@ trait ControlFlowTrait
      */
     private function compileIf(string $rest, string $sourcePath, int $tplLine): string
     {
+        $this->assertNestingAllowed($sourcePath, $tplLine);
+
         $this->ifDepth++;
         return 'if (' . $this->withLocation(fn() => $this->tokenizer->processCondition($rest), $sourcePath, $tplLine) . '):';
+    }
+
+    /**
+     * Fail closed before a construct makes the recursion unbounded.
+     *
+     * The compiler is recursive (`compileSourceInto` → directive → …), so nesting
+     * is bounded only by what PHP allows. Without a limit a hostile or generated
+     * template can exhaust memory, and the error is `memory exhausted` from inside
+     * the compiler rather than a template diagnostic. Volt bounds this too, at 99
+     * Lemon stack entries; 128 is comfortably above any real template (the deepest
+     * in this project is 4) and far below the point where memory becomes an issue.
+     */
+    private function assertNestingAllowed(string $sourcePath, int $tplLine): void
+    {
+        $depth = \max(
+            $this->ifDepth + \count($this->forStack),
+            \count($this->compileStack),
+            \count($this->directiveStack),
+            \count($this->macroExpansionStack) + \count($this->callerStack),
+            \count($this->switchStack),
+            \count($this->autoEscapeStack),
+        );
+
+        if ($depth >= self::MAX_NESTING) {
+            throw new ClarityException(
+                'Template nesting is too deep: the limit is ' . self::MAX_NESTING
+                    . ' nested constructs. Simplify the template or split it into includes.',
+                $sourcePath,
+                $tplLine,
+                $this->templatePath($sourcePath)
+            );
+        }
     }
 
     /**
@@ -205,10 +270,64 @@ trait ControlFlowTrait
             return 'else:';
         }
 
+        return $this->compileLoopElse($index, $sourcePath, $tplLine, $lines);
+    }
+
+    /**
+     * Compile `{% elsefor %}`: the loop's zero-iteration branch, unambiguously.
+     *
+     * `{% else %}` must be depth-disambiguated because it is also the `if`'s
+     * fallback (see {@see innermostLoopAtCurrentDepth()}). `{% elsefor %}` cannot
+     * be: it only ever means the loop, so it also works directly inside a nested
+     * `{% if %}` where `{% else %}` would belong to that `if`.
+     *
+     * Volt has this keyword; Twig does not.
+     */
+    private function compileElseFor(string $sourcePath, int $tplLine, array &$lines): string
+    {
+        $index = \count($this->forStack) - 1;
+
+        if ($index < 0) {
+            throw new ClarityException(
+                "'{% elsefor %}' is only valid inside a '{% for %}' loop.",
+                $sourcePath,
+                $tplLine,
+                $this->templatePath($sourcePath)
+            );
+        }
+
+        // The loop must be the innermost OPEN construct. Its else branch is emitted
+        // by closing the loop, so an `{% if %}` left open inside the body would be
+        // closed after the loop — invalid PHP. `{% elsefor %}` still cannot be
+        // ambiguous (it only ever means the loop), so this is a placement rule, not
+        // a disambiguation one.
+        if ($this->forStack[$index]['ifDepth'] !== $this->ifDepth) {
+            throw new ClarityException(
+                "'{% elsefor %}' must come after the '{% endif %}' of any conditional in the loop body.",
+                $sourcePath,
+                $tplLine,
+                $this->templatePath($sourcePath)
+            );
+        }
+
+        return $this->compileLoopElse($index, $sourcePath, $tplLine, $lines);
+    }
+
+    /**
+     * Rewrite a loop header so it records whether it ran, and open the else branch.
+     *
+     * PHP has no `for … else`, so the header gets a flag assignment before and
+     * inside it, the loop is closed here, and an `if` on the negation opens the
+     * branch. `{% endfor %}` emits the matching `endif;`.
+     *
+     * @param int $index Index of the loop in {@see $forStack}.
+     */
+    private function compileLoopElse(int $index, string $sourcePath, int $tplLine, array &$lines): string
+    {
         $entry = $this->forStack[$index];
         if ($entry['hasElse']) {
             throw new ClarityException(
-                "'{% for %}' may only take one '{% else %}' branch.",
+                "'{% for %}' may only take one '{% else %}' or '{% elsefor %}' branch.",
                 $sourcePath,
                 $tplLine
             );
@@ -234,11 +353,17 @@ trait ControlFlowTrait
         $this->restoreLoopVars($entry['restore']);
 
         // The loop is closed HERE rather than at `{% endfor %}`: the else body
-        // follows immediately, so the `if` on the flag has to open now.  The
-        // matching `endif;` is emitted by `{% endfor %}`.
+        // follows immediately, so the `if` on the flag has to open now. A filtered
+        // body needs its own `endif;` first, or the filter would swallow the else
+        // branch and leave the loop open.
         $close = $entry['type'] === 'for' ? 'endfor;' : 'endforeach;';
+        $filterClose = $entry['filtered'] ? 'endif;' : '';
 
-        return $close . ' if (!$' . $flag . '):';
+        // The PHP loop is closed, so its `break` level ends here: `{% break %}` in
+        // the else branch must be refused, and a level must not count it.
+        $this->popBreakLevel($entry['level']);
+
+        return $filterClose . $close . ' if (!$' . $flag . '):';
     }
 
     /**
@@ -272,13 +397,60 @@ trait ControlFlowTrait
             $this->restoreLoopVars($entry['restore']);
         }
 
+        // A for-else popped the level when it closed the loop; popping again here
+        // would drop an enclosing construct's level.
+        if (!$entry['hasElse']) {
+            $this->popBreakLevel($entry['level']);
+        }
+
         $close = $entry['type'] === 'for' ? 'endfor;' : 'endforeach;';
 
-        // A for-else closed its loop at `{% else %}` and has an `if (!$flag):`
-        // open around the else body, so only the `endif;` is left.  A plain loop
-        // closes here and needs no `endif;` -- which also means a loop nested in
-        // an if cannot leak an extra `endif;` into that if.
-        return $entry['hasElse'] ? 'endif;' : $close;
+        // A filtered loop body was opened with an extra `if (…):`. Both closers are
+        // emitted here, in stack order: the filter's `endif;` first, then the
+        // loop's own `endfor;`. When the loop also has an else branch, `{% else %}`
+        // already closed both and emitted `if (!$flag):`, so only that branch's
+        // `endif;` is left — a second one would close the enclosing block.
+        $filterClose = $entry['filtered'] ? 'endif;' : '';
+
+        if ($entry['hasElse']) {
+            return 'endif;';
+        }
+
+        return $filterClose . $close;
+    }
+
+    /**
+     * Record the PHP `break` level a newly opened loop or switch occupies and
+     * return it.
+     *
+     * `switch` and loops share ONE numbering in PHP, which is what makes
+     * `{% break 2 %}` from inside a switch leave the enclosing loop. Keeping the
+     * same list here means the number a template writes is the number PHP counts.
+     *
+     * @return int The 1-based level, so it can be validated and popped again.
+     */
+    private function pushBreakLevel(string $kind): int
+    {
+        $this->breakLevel[] = $kind;
+
+        return \count($this->breakLevel);
+    }
+
+    /**
+     * Remove the level a closed construct occupied, verifying it is the innermost.
+     *
+     * A mismatch means the compiler emitted closers out of order; failing here is
+     * better than silently numbering later loops against a stale list.
+     */
+    private function popBreakLevel(int $level): void
+    {
+        $top = \array_pop($this->breakLevel);
+
+        if ($top === null || \count($this->breakLevel) !== $level - 1) {
+            throw new \LogicException(
+                'Clarity internal error: break-level stack out of order while closing a construct.'
+            );
+        }
     }
 
     /**
@@ -349,35 +521,226 @@ trait ControlFlowTrait
         return \count($lines) > 0 ? \array_key_last($lines) : 0;
     }
 
-    private const RE_SET = '/^(.+?)\s*=\s*(.+)$/s';
+    // -------------------------------------------------------------------------
+    // Switch
+    // -------------------------------------------------------------------------
 
     /**
-     * Compile {% set var = expr %} → PHP assignment.
+     * Compile `{% switch expr %}`.
+     *
+     * PHP's alternative syntax is used, so the body is ordinary markup:
+     *
+     *     switch (<expr>): ?><?php case 1: ?>…<?php endswitch;
+     *
+     * A PHP `switch` body must begin with a `case` or `default`, and any output
+     * before the first label is a fatal. That is a real trap in Volt, which emits
+     * the text and lets PHP fail. Here it is caught at compile time instead, with
+     * a template line.
+     */
+    private function compileSwitch(string $rest, string $sourcePath, int $tplLine): string
+    {
+        $this->assertNestingAllowed($sourcePath, $tplLine);
+
+        $expr = $this->withLocation(
+            fn() => $this->tokenizer->processCondition(trim($rest)),
+            $sourcePath,
+            $tplLine
+        );
+
+        $this->switchStack[] = ['labels' => 0, 'tplLine' => $tplLine, 'level' => $this->pushBreakLevel('switch')];
+
+        // `switch` opens a PHP block, so a `break` inside it is legal.
+        return 'switch (' . $expr . '):';
+    }
+
+    /**
+     * Compile `{% case expr %}`.
+     */
+    private function compileCase(string $rest, string $sourcePath, int $tplLine): string
+    {
+        if ($this->switchStack === []) {
+            throw new ClarityException(
+                "'{% case %}' without a matching '{% switch %}'.",
+                $sourcePath,
+                $tplLine
+            );
+        }
+
+        $expr = $this->withLocation(
+            fn() => $this->tokenizer->processCondition(trim($rest)),
+            $sourcePath,
+            $tplLine
+        );
+
+        $this->switchStack[\array_key_last($this->switchStack)]['labels']++;
+
+        return 'case ' . $expr . ':';
+    }
+
+    /**
+     * Compile `{% default %}`.
+     */
+    private function compileSwitchDefault(string $sourcePath, int $tplLine): string
+    {
+        if ($this->switchStack === []) {
+            throw new ClarityException(
+                "'{% default %}' without a matching '{% switch %}'.",
+                $sourcePath,
+                $tplLine
+            );
+        }
+
+        $this->switchStack[\array_key_last($this->switchStack)]['labels']++;
+
+        return 'default:';
+    }
+
+    /**
+     * Compile `{% endswitch %}`.
+     */
+    private function compileEndSwitch(string $sourcePath, int $tplLine): string
+    {
+        $entry = \array_pop($this->switchStack);
+
+        if ($entry === null) {
+            throw new ClarityException(
+                "'{% endswitch %}' without a matching '{% switch %}'.",
+                $sourcePath,
+                $tplLine
+            );
+        }
+
+        // A switch with no label at all is a PHP fatal; report it here instead.
+        if ($entry['labels'] === 0) {
+            throw new ClarityException(
+                "A '{% switch %}' needs at least one '{% case %}' or '{% default %}'.",
+                $sourcePath,
+                $entry['tplLine']
+            );
+        }
+
+        $this->popBreakLevel($entry['level']);
+
+        return 'endswitch;';
+    }
+
+    /**
+     * Compile `{% set %}` with one or more assignments, each of which may be
+     * compound (`+=`, `-=`, `*=`, `/=`) or a plain `=`.
+     *
+     * Split on top-level commas so a comma inside a call, a literal or a string is
+     * not an assignment separator: `{% set a = max(1, 2), b = "x,y" %}`.
+     */
+    private function compileSetList(string $rest, string $sourcePath, int $tplLine): string
+    {
+        $assignments = $this->splitSetAssignments($rest);
+
+        if ($assignments === []) {
+            throw new ClarityException("Malformed set directive: 'set'", $sourcePath, $tplLine);
+        }
+
+        $lines = [];
+        foreach ($assignments as $assignment) {
+            $lines[] = $this->compileSet($assignment, $sourcePath, $tplLine);
+        }
+
+        return \implode(' ', $lines);
+    }
+
+    /**
+     * Split a `{% set %}` body on top-level commas.
+     *
+     * Bracket depth and string literals are tracked, so `{a: 1, b: 2}` and
+     * `"x,y"` stay inside one assignment.
+     *
+     * @return list<string>
+     */
+    private function splitSetAssignments(string $rest): array
+    {
+        $parts    = [];
+        $depth    = 0;
+        $start    = 0;
+        $len      = \strlen($rest);
+        $quote    = null;
+
+        for ($i = 0; $i < $len; $i++) {
+            $ch = $rest[$i];
+
+            if ($quote !== null) {
+                if ($ch === '\\') {
+                    $i++;
+                } elseif ($ch === $quote) {
+                    $quote = null;
+                }
+                continue;
+            }
+
+            if ($ch === '"' || $ch === "'") {
+                $quote = $ch;
+                continue;
+            }
+
+            if ($ch === '(' || $ch === '[' || $ch === '{') {
+                $depth++;
+                continue;
+            }
+
+            if ($ch === ')' || $ch === ']' || $ch === '}') {
+                $depth--;
+                continue;
+            }
+
+            if ($ch === ',' && $depth === 0) {
+                $parts[] = \trim(\substr($rest, $start, $i - $start));
+                $start   = $i + 1;
+            }
+        }
+
+        $tail = \trim(\substr($rest, $start));
+        if ($tail !== '') {
+            $parts[] = $tail;
+        }
+
+        return \array_values(\array_filter($parts, static fn(string $p): bool => $p !== ''));
+    }
+
+    /**
+     * Compile one `{% set %}` assignment to PHP.
+     *
+     * Accepts a plain `=` and the compound forms `+=`, `-=`, `*=`, `/=`. A regex
+     * anchored on the operator keeps `a += b` from being read as `a +` `= b`.
      */
     private function compileSet(string $rest, string $sourcePath, int $tplLine): string
     {
-        // Expect:  lvalue  =  expression
-        if (!\preg_match(self::RE_SET, trim($rest), $m)) {
+        // Match the operator EXPLICITLY, longest first, so `+=` is not split into
+        // `+` and `=`. The lvalue and expression are then taken from the groups.
+        $pattern = '/^\s*(.+?)\s*(\+=|-=|\*=|\/=|=)\s*(.+)$/s';
+
+        if (\preg_match($pattern, $rest, $m) !== 1) {
             throw new ClarityException("Malformed set directive: 'set {$rest}'", $sourcePath, $tplLine);
         }
+
+        [, $target, $operator, $expression] = $m;
 
         // Validate the ROOT of the lvalue, not its segments: `items[0].name` is a
         // legitimate target, but its root still has to be bindable. Without this
         // check, `{% set this = … %}` reached PHP and failed with a fatal error,
         // and `{% set __c_fn = … %}` replaced the callable registry for the rest
         // of the render.
-        if (!\preg_match('/^\$?([a-zA-Z_\x80-\xff][a-zA-Z0-9_\x80-\xff]*)/', \trim($m[1]), $rootMatch)) {
-            throw new ClarityException("Invalid assignment target: '{$m[1]}'", $sourcePath, $tplLine);
+        if (!\preg_match('/^\$?([a-zA-Z_\x80-\xff][a-zA-Z0-9_\x80-\xff]*)/', \trim($target), $rootMatch)) {
+            throw new ClarityException("Invalid assignment target: '{$target}'", $sourcePath, $tplLine);
         }
         $this->assertBindableName($rootMatch[1], $rootMatch[1], $tplLine);
 
-        $lvalue = $this->withLocation(fn() => $this->tokenizer->processLvalue($m[1]), $sourcePath, $tplLine);
-        $rvalue = $this->withLocation(fn() => $this->tokenizer->processCondition(trim($m[2])), $sourcePath, $tplLine);
+        $lvalue = $this->withLocation(fn() => $this->tokenizer->processLvalue($target), $sourcePath, $tplLine);
+        $rvalue = $this->withLocation(fn() => $this->tokenizer->processCondition(\trim($expression)), $sourcePath, $tplLine);
 
-        return "{$lvalue} = {$rvalue};";
+        return "{$lvalue} {$operator} {$rvalue};";
     }
-
     private const RE_INCLUDE = '/^["\']([^"\']+)["\']\s*$/';
+
+    /** Maximum nested template constructs before the compile fails closed. */
+    private const MAX_NESTING = 128;
 
     /**
      * Compile {% include "name" %} by recursively compiling the included template

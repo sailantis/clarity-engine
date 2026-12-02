@@ -1,0 +1,10 @@
+{
+    "code": null,
+    "output": null,
+    "error": {
+        "class": "Clarity\\ClarityException",
+        "message": "Unclosed output tag opened on template line 1: no matching '}}' before the end of the template.",
+        "templateName": "err.unclosed-output",
+        "templateLine": 1
+    }
+}

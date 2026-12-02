@@ -28,6 +28,7 @@ Deep dives into specialized features:
 8. **[Best Practices](05-best-practices.md)** — Organization, naming, security, testing, and debugging
 9. **[Troubleshooting](06-troubleshooting.md)** — Common errors and how to fix them
 10. **[Benchmark](08-benchmark.md)** — How Clarity compares with other template engines, across rendering shapes
+11. **[Deliberate Differences](10-divergences.md)** — Where Clarity differs from Twig and Volt, and what it does not do
 
 ## Additional Resources
 

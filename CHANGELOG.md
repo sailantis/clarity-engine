@@ -7,38 +7,64 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **Template control flow:** `{% break %}` and `{% continue %}` in loops, plus
+  `{% break %}` in switches. Both accept PHP's numeric levels; invalid placement or
+  levels report located compile errors. Nested `{% switch %}` / `{% case %}` /
+  `{% default %}` / `{% endswitch %}` blocks are supported.
+- **`{% verbatim %}…{% endverbatim %}`** renders its body literally while preserving
+  surrounding whitespace control and comments.
+- **Macro caller blocks:** `{% call … %}…{% endcall %}` with a `{% caller %}` slot,
+  allowing the macro to render call-site content with access to its parameters.
+- **`{% autoescape true|false %}` / `{% endautoescape %}`.** Nestable and controls
+  automatic escaping without changing `raw`, `escape`, or the `escapeHtml` policy.
+- **Loop enhancements:** `{% elsefor %}` for the zero-iteration branch and
+  `{% for x in y if cond %}` for per-iteration filtering. Existing `{% else %}` remains
+  supported.
+- **`{% do expr %}`** evaluates an expression without output.
+- **Multiple and compound assignments:** `{% set a = 1, b = 2 %}` and `+=`, `-=`,
+  `*=`, `/=`; parsing respects brackets and strings.
+- **Type tests:** `numeric`, `scalar`, `string`, `integer`, `float`, `boolean`, `array`,
+  `object`, and `callable`.
+- **Bounded nesting.** `MAX_NESTING` (128) reports a located error instead of exhausting
+  memory.
+
 ### Fixed
 
-- **Template mtimes are read through PHP's stat cache.** `FileLoader` now clears
-  PHP's stat and realpath caches before checking a template's mtime. Without this a
-  long-lived worker kept answering from a cached `filemtime()`, so an edited template
-  was never seen to be stale; symlinked template roots had the same problem.
-- **`Cache::setPath()` now clears the in-process class and path registries.** Both are
-  keyed by template name only, so an engine pointed at a second cache directory kept
-  resolving a template to the file it had already loaded from the first.
+- **Compiler construct stacks reset for each compile.** A failed template can no longer
+  leave stale switch, autoescape, or caller state that causes the next template to fail.
+
+- **Pre-scans use scanned tags instead of regexes on raw source.** Comments and string
+  literals containing `{% extends %}`, `{% macro %}`, `{% block %}`, or `{% parent %}`
+  no longer affect structure or leak source-map markers into output.
+
+- **Template freshness checks clear PHP's stat and realpath caches,** so long-lived
+  workers detect edits, including under symlinked roots.
+- **PHP tags handle `%}` inside string literals** and braces in PHP expressions; multiline
+  bodies now report the correct line.
+- **Block structure errors are reported at compile time,** including stray or unclosed
+  blocks and blocks nested inside `{% if %}` or `{% for %}`.
+- **`{% break %}` in a loop's `{% else %}` branch** now reports a located error instead
+  of a PHP fatal.
 
 ### Changed
 
-- **Template source revisions and policy digests now use `xxh3` instead of
-  `fnv1a64`.** This changes the hash values used to track template freshness and
-  policy changes.
-- **Every existing cache entry is recompiled once.** Cache paths now hash the template
-  name with `xxh128` instead of `md5`, so caches written by `0.6.0` are at paths this version never reads.
-- **`Cache::setPath()` no longer leaves stale entries behind**, so switching cache
-  directories — the usual way to isolate tests or tenants — behaves as if the new
-  engine had just booted.
-- **Class names embed the emitted source digest** (`xxh3`) alongside the `xxh128`
-  template hash.
+- **Template revision and policy digests use `xxh3` instead of `fnv1a64`.**
+- **Cache paths hash template names with `xxh128` instead of `md5`.** Existing entries
+  from 0.6.0 are recompiled once.
+- **`Cache::setPath()` resets in-process class and path registries,** preventing stale
+  template resolutions when switching cache directories.
+- **Compiled class names include the emitted-source `xxh3` digest** alongside the
+  `xxh128` template hash.
 
 ### Removed
 
-- **`enableDebug()` and `disableDebug()`.** Use `setDebugMode(true)` and
-  `setDebugMode(false)`; the aliases only forwarded to it, and `setDebugMode()`
-  already accepts a `DumpOptions` where `enableDebug()` did.
+- **`enableDebug()` and `disableDebug()`.** Use `setDebugMode(true|false)`, which also
+  accepts the `DumpOptions` supported by `enableDebug()`.
 - **`Cache::classNameFor()`.** It has no counterpart, because a compiled class name now
-  includes a digest of the code that was emitted and that is not known before
-  compiling. To find the class for a template, `load()` it and then call
-  `getLoadedClassName()`, which reports the class that is actually live.
+  includes the emitted-code digest, which is not known before compiling. Call `load()`
+  and then `getLoadedClassName()` to retrieve the active class name.
 
 ## [0.6.0] - 2026-11-24
 
