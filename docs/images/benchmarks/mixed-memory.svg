@@ -3,8 +3,8 @@
 <text x="219.25" y="32" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif" font-size="17" font-weight="700" fill="#1e293b" text-anchor="start">Memory per run — Mixed</text>
 <text x="219.25" y="54" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif" font-size="12" font-weight="400" fill="#64748b" text-anchor="start" font-style="italic">linear scale · MB of PHP heap, opcache on but per-process, so the engine compile is included</text>
 <text x="219.25" y="76" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif" font-size="12" font-weight="400" fill="#64748b" text-anchor="start" font-style="italic">bar spans floor → peak · dot = heap retained after the run, gc collected</text>
-<text x="219.25" y="98" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif" font-size="11" font-weight="400" fill="#64748b" text-anchor="start" font-style="italic">Clarity dev-main (v0.7.0) · NativeEngine (Azera) dev-main (v0.7.0) · Plates 3.6.0 · Blade 12.69.2 · Twig 3.27.0 · Stempler 3.17.2</text>
-<text x="219.25" y="120" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif" font-size="11" font-weight="400" fill="#64748b" text-anchor="start" font-style="italic">Latte 3.1.6</text>
+<text x="219.25" y="98" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif" font-size="11" font-weight="400" fill="#64748b" text-anchor="start" font-style="italic">Clarity dev-main (v0.7.0-1-g95e2339) · NativeEngine (Azera) dev-main (v0.7.0-3-gcd7a45d) · Plates 3.6.0 · Blade 12.69.2 · Twig 3.27.0</text>
+<text x="219.25" y="120" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif" font-size="11" font-weight="400" fill="#64748b" text-anchor="start" font-style="italic">Stempler 3.17.2 · Latte 3.1.6</text>
 <text x="207.25" y="134" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif" font-size="11" font-weight="600" fill="#64748b" text-anchor="end">floor / retained / peak</text>
 <line x1="219.25" y1="138" x2="219.25" y2="368" stroke="#f1f5f9" stroke-width="1"/>
 <text x="219.25" y="386" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif" font-size="11.5" font-weight="500" fill="#64748b" text-anchor="middle">0 MB</text>
@@ -23,11 +23,11 @@
 <line x1="844.1" y1="138" x2="844.1" y2="368" stroke="#cbd5e1" stroke-width="1" stroke-dasharray="4 4"/>
 <text x="844.1" y="408" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif" font-size="11" font-weight="600" fill="#64748b" text-anchor="middle">peak</text>
 <line x1="219.25" y1="368" x2="920" y2="368" stroke="#cbd5e1" stroke-width="1"/>
-<rect x="219.25" y="152" width="97.14" height="14" fill="#777bb3" fill-opacity="0.12"/>
+<rect x="219.25" y="152" width="97.13" height="14" fill="#777bb3" fill-opacity="0.12"/>
 <line x1="316.28" y1="159" x2="375.52" y2="159" stroke="#777bb3" stroke-width="2.5" stroke-linecap="round" opacity="0.45"/>
 <line x1="316.28" y1="152" x2="316.28" y2="166" stroke="#777bb3" stroke-width="2.5" stroke-linecap="round"/>
 <line x1="375.52" y1="152" x2="375.52" y2="166" stroke="#777bb3" stroke-width="2.5" stroke-linecap="round"/>
-<circle cx="316.39" cy="159" r="5.2" fill="#777bb3" stroke="#ffffff" stroke-width="2"/>
+<circle cx="316.38" cy="159" r="5.2" fill="#777bb3" stroke="#ffffff" stroke-width="2"/>
 <text x="72.18" y="163.5" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif" font-size="12.5" font-weight="700" fill="#777bb3" text-anchor="end">Native</text>
 <text x="207.25" y="163.5" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif" font-size="12.5" font-weight="700" fill="#1e293b" text-anchor="end">1.73 · 1.73 · 2.79</text>
 <rect x="219.25" y="182" width="100.77" height="14" fill="#e8590c" fill-opacity="0.12"/>
@@ -37,13 +37,13 @@
 <circle cx="320.02" cy="189" r="5.2" fill="#e8590c" stroke="#ffffff" stroke-width="2"/>
 <text x="72.18" y="193.5" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif" font-size="12.5" font-weight="700" fill="#e8590c" text-anchor="end">Plates</text>
 <text x="207.25" y="193.5" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif" font-size="12.5" font-weight="700" fill="#1e293b" text-anchor="end">1.73 · 1.80 · 2.65</text>
-<rect x="219.25" y="212" width="134.69" height="14" fill="#3459e6" fill-opacity="0.12"/>
-<line x1="324.48" y1="219" x2="433.31" y2="219" stroke="#3459e6" stroke-width="2.5" stroke-linecap="round" opacity="0.45"/>
-<line x1="324.48" y1="212" x2="324.48" y2="226" stroke="#3459e6" stroke-width="2.5" stroke-linecap="round"/>
-<line x1="433.31" y1="212" x2="433.31" y2="226" stroke="#3459e6" stroke-width="2.5" stroke-linecap="round"/>
-<circle cx="353.94" cy="219" r="5.2" fill="#3459e6" stroke="#ffffff" stroke-width="2"/>
+<rect x="219.25" y="212" width="138.92" height="14" fill="#3459e6" fill-opacity="0.12"/>
+<line x1="324.65" y1="219" x2="418.63" y2="219" stroke="#3459e6" stroke-width="2.5" stroke-linecap="round" opacity="0.45"/>
+<line x1="324.65" y1="212" x2="324.65" y2="226" stroke="#3459e6" stroke-width="2.5" stroke-linecap="round"/>
+<line x1="418.63" y1="212" x2="418.63" y2="226" stroke="#3459e6" stroke-width="2.5" stroke-linecap="round"/>
+<circle cx="358.17" cy="219" r="5.2" fill="#3459e6" stroke="#ffffff" stroke-width="2"/>
 <text x="72.18" y="223.5" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif" font-size="12.5" font-weight="700" fill="#3459e6" text-anchor="end">Clarity</text>
-<text x="207.25" y="223.5" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif" font-size="12.5" font-weight="700" fill="#1e293b" text-anchor="end">1.88 · 2.40 · 3.82</text>
+<text x="207.25" y="223.5" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif" font-size="12.5" font-weight="700" fill="#1e293b" text-anchor="end">1.88 · 2.48 · 3.56</text>
 <rect x="219.25" y="242" width="144.92" height="14" fill="#0b7285" fill-opacity="0.12"/>
 <line x1="327.37" y1="249" x2="401.85" y2="249" stroke="#0b7285" stroke-width="2.5" stroke-linecap="round" opacity="0.45"/>
 <line x1="327.37" y1="242" x2="327.37" y2="256" stroke="#0b7285" stroke-width="2.5" stroke-linecap="round"/>
@@ -51,11 +51,11 @@
 <circle cx="364.17" cy="249" r="5.2" fill="#0b7285" stroke="#ffffff" stroke-width="2"/>
 <text x="72.18" y="253.5" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif" font-size="12.5" font-weight="700" fill="#0b7285" text-anchor="end">Stempler</text>
 <text x="207.25" y="253.5" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif" font-size="12.5" font-weight="700" fill="#1e293b" text-anchor="end">1.93 · 2.59 · 3.26</text>
-<rect x="219.25" y="272" width="169.42" height="14" fill="#d6336c" fill-opacity="0.12"/>
+<rect x="219.25" y="272" width="169.41" height="14" fill="#d6336c" fill-opacity="0.12"/>
 <line x1="316.28" y1="279" x2="844.1" y2="279" stroke="#d6336c" stroke-width="2.5" stroke-linecap="round" opacity="0.45"/>
 <line x1="316.28" y1="272" x2="316.28" y2="286" stroke="#d6336c" stroke-width="2.5" stroke-linecap="round"/>
 <line x1="844.1" y1="272" x2="844.1" y2="286" stroke="#d6336c" stroke-width="2.5" stroke-linecap="round"/>
-<circle cx="388.67" cy="279" r="5.2" fill="#d6336c" stroke="#ffffff" stroke-width="2"/>
+<circle cx="388.66" cy="279" r="5.2" fill="#d6336c" stroke="#ffffff" stroke-width="2"/>
 <text x="72.18" y="283.5" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif" font-size="12.5" font-weight="700" fill="#d6336c" text-anchor="end">Latte</text>
 <text x="207.25" y="283.5" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif" font-size="12.5" font-weight="700" fill="#1e293b" text-anchor="end">1.73 · 3.02 · 11.1</text>
 <rect x="219.25" y="302" width="173.32" height="14" fill="#8044db" fill-opacity="0.12"/>
