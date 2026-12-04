@@ -55,6 +55,14 @@ final class ArrayLoader implements TemplateLoader
     }
 
     /**
+     * @inheritDoc
+     */
+    public function listTemplates(): iterable
+    {
+        return \array_keys($this->templates);
+    }
+
+    /**
      * Add or replace a template definition.
      *
      * The revision is computed from the source on each load, so the next render

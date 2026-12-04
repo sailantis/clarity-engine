@@ -4,7 +4,7 @@
 
 ## Public methods
 
-### setDebugMode() · <small>[🗎](../../src/ClarityEngineTrait.php#L82)</small>
+### setDebugMode() · <small>[🗎](../../src/ClarityEngineTrait.php#L84)</small>
 
 `public function setDebugMode(Clarity\Debug\DumpOptions|bool|null $debug = true): static`
 
@@ -49,7 +49,7 @@ it while debug is off instead of dumping raw, unmasked values.
 
 ---
 
-### isDebugMode() · <small>[🗎](../../src/ClarityEngineTrait.php#L131)</small>
+### isDebugMode() · <small>[🗎](../../src/ClarityEngineTrait.php#L133)</small>
 
 `public function isDebugMode(): bool`
 
@@ -62,7 +62,7 @@ Return whether debug mode is currently enabled.
 
 ---
 
-### setPolicy() · <small>[🗎](../../src/ClarityEngineTrait.php#L158)</small>
+### setPolicy() · <small>[🗎](../../src/ClarityEngineTrait.php#L160)</small>
 
 `public function setPolicy(Clarity\Engine\Policy|array $policy): static`
 
@@ -97,7 +97,7 @@ automatically under another.
 
 ---
 
-### getPolicy() · <small>[🗎](../../src/ClarityEngineTrait.php#L174)</small>
+### getPolicy() · <small>[🗎](../../src/ClarityEngineTrait.php#L176)</small>
 
 `public function getPolicy(): Clarity\Engine\Policy`
 
@@ -114,7 +114,7 @@ example `getPolicy()->isSandboxed()`.
 
 ---
 
-### isSandboxed() · <small>[🗎](../../src/ClarityEngineTrait.php#L185)</small>
+### isSandboxed() · <small>[🗎](../../src/ClarityEngineTrait.php#L187)</small>
 
 `public function isSandboxed(): bool`
 
@@ -130,7 +130,7 @@ policy grants no PHP-reaching rule.
 
 ---
 
-### getDebugBus() · <small>[🗎](../../src/ClarityEngineTrait.php#L193)</small>
+### getDebugBus() · <small>[🗎](../../src/ClarityEngineTrait.php#L195)</small>
 
 `public function getDebugBus(): Clarity\Debug\DebugEventBus|null`
 
@@ -143,7 +143,7 @@ Return the active DebugEventBus, or null when debug mode is off.
 
 ---
 
-### getDebugPanel() · <small>[🗎](../../src/ClarityEngineTrait.php#L202)</small>
+### getDebugPanel() · <small>[🗎](../../src/ClarityEngineTrait.php#L204)</small>
 
 `public function getDebugPanel(): Clarity\Debug\HtmlDebugPanel|null`
 
@@ -157,7 +157,7 @@ panel is not enabled via `DumpOptions::showPanel()`.
 
 ---
 
-### getDebugOptions() · <small>[🗎](../../src/ClarityEngineTrait.php#L212)</small>
+### getDebugOptions() · <small>[🗎](../../src/ClarityEngineTrait.php#L214)</small>
 
 `public function getDebugOptions(): Clarity\Debug\DumpOptions|null`
 
@@ -172,7 +172,7 @@ next `dd()` or `dump()`.
 
 ---
 
-### setViewPath() · <small>[🗎](../../src/ClarityEngineTrait.php#L223)</small>
+### setViewPath() · <small>[🗎](../../src/ClarityEngineTrait.php#L225)</small>
 
 `public function setViewPath(string $path): static`
 
@@ -191,7 +191,7 @@ Set the base path for resolving relative template names.
 
 ---
 
-### getViewPath() · <small>[🗎](../../src/ClarityEngineTrait.php#L249)</small>
+### getViewPath() · <small>[🗎](../../src/ClarityEngineTrait.php#L251)</small>
 
 `public function getViewPath(): string`
 
@@ -205,7 +205,7 @@ Get the currently configured base path for view resolution.
 
 ---
 
-### setExtension() · <small>[🗎](../../src/ClarityEngineTrait.php#L260)</small>
+### setExtension() · <small>[🗎](../../src/ClarityEngineTrait.php#L262)</small>
 
 `public function setExtension(string $ext): static`
 
@@ -224,7 +224,7 @@ Set the view file extension for this instance.
 
 ---
 
-### getExtension() · <small>[🗎](../../src/ClarityEngineTrait.php#L277)</small>
+### getExtension() · <small>[🗎](../../src/ClarityEngineTrait.php#L279)</small>
 
 `public function getExtension(): string`
 
@@ -238,7 +238,7 @@ Get the file extension used when resolving templates.
 
 ---
 
-### addNamespace() · <small>[🗎](../../src/ClarityEngineTrait.php#L291)</small>
+### addNamespace() · <small>[🗎](../../src/ClarityEngineTrait.php#L293)</small>
 
 `public function addNamespace(string $name, string $path): static`
 
@@ -260,7 +260,7 @@ Views can be referenced using the syntax "namespace::view.name".
 
 ---
 
-### getNamespaces() · <small>[🗎](../../src/ClarityEngineTrait.php#L318)</small>
+### getNamespaces() · <small>[🗎](../../src/ClarityEngineTrait.php#L320)</small>
 
 `public function getNamespaces(): array`
 
@@ -274,7 +274,7 @@ Get the currently registered view namespaces.
 
 ---
 
-### addModule() · <small>[🗎](../../src/ClarityEngineTrait.php#L340)</small>
+### addModule() · <small>[🗎](../../src/ClarityEngineTrait.php#L342)</small>
 
 `public function addModule(Clarity\ModuleInterface $module): static`
 
@@ -304,7 +304,7 @@ $engine->addModule(new \Clarity\Localization\TranslationModule([
 
 ---
 
-### addInlineFilter() · <small>[🗎](../../src/ClarityEngineTrait.php#L368)</small>
+### addInlineFilter() · <small>[🗎](../../src/ClarityEngineTrait.php#L370)</small>
 
 `public function addInlineFilter(string $name, array $definition): static`
 
@@ -339,7 +339,7 @@ parameters declared in `params`, in order.
 
 ---
 
-### addInlineFunction() · <small>[🗎](../../src/ClarityEngineTrait.php#L401)</small>
+### addInlineFunction() · <small>[🗎](../../src/ClarityEngineTrait.php#L403)</small>
 
 `public function addInlineFunction(string $name, array $definition): static`
 
@@ -379,7 +379,7 @@ over one, which is all PHP's `isset()` accepts.
 
 ---
 
-### addDirective() · <small>[🗎](../../src/ClarityEngineTrait.php#L446)</small>
+### addDirective() · <small>[🗎](../../src/ClarityEngineTrait.php#L448)</small>
 
 `public function addDirective(string $keyword, callable $handler, Clarity\Engine\Directive|null $directive = null): static`
 
@@ -431,7 +431,7 @@ $engine->addDirective('cache_control', $leafHandler, Directive::inside('cache'))
 
 ---
 
-### addService() · <small>[🗎](../../src/ClarityEngineTrait.php#L464)</small>
+### addService() · <small>[🗎](../../src/ClarityEngineTrait.php#L466)</small>
 
 `public function addService(string $name, mixed $service): static`
 
@@ -456,7 +456,7 @@ locale stack) accessible both from closures that close over the object
 
 ---
 
-### hasService() · <small>[🗎](../../src/ClarityEngineTrait.php#L473)</small>
+### hasService() · <small>[🗎](../../src/ClarityEngineTrait.php#L475)</small>
 
 `public function hasService(string $name): bool`
 
@@ -475,7 +475,7 @@ Return true if a service with the given key has been registered.
 
 ---
 
-### getService() · <small>[🗎](../../src/ClarityEngineTrait.php#L483)</small>
+### getService() · <small>[🗎](../../src/ClarityEngineTrait.php#L485)</small>
 
 `public function getService(string $name): mixed`
 
@@ -498,7 +498,7 @@ Retrieve a previously registered service.
 
 ---
 
-### addFilter() · <small>[🗎](../../src/ClarityEngineTrait.php#L537)</small>
+### addFilter() · <small>[🗎](../../src/ClarityEngineTrait.php#L539)</small>
 
 `public function addFilter(string $name, callable $fn): static`
 
@@ -561,7 +561,7 @@ Template usage:
 
 ---
 
-### addFunction() · <small>[🗎](../../src/ClarityEngineTrait.php#L553)</small>
+### addFunction() · <small>[🗎](../../src/ClarityEngineTrait.php#L555)</small>
 
 `public function addFunction(string $name, callable $fn): static`
 
@@ -584,7 +584,7 @@ This is distinct from filters, which transform a piped value.
 
 ---
 
-### setLoader() · <small>[🗎](../../src/ClarityEngineTrait.php#L565)</small>
+### setLoader() · <small>[🗎](../../src/ClarityEngineTrait.php#L567)</small>
 
 `public function setLoader(Clarity\Template\TemplateLoader $loader): static`
 
@@ -603,7 +603,7 @@ Set a custom template loader, replacing the default FileLoader.
 
 ---
 
-### getLoader() · <small>[🗎](../../src/ClarityEngineTrait.php#L578)</small>
+### getLoader() · <small>[🗎](../../src/ClarityEngineTrait.php#L580)</small>
 
 `public function getLoader(): Clarity\Template\TemplateLoader`
 
@@ -617,7 +617,7 @@ has been set explicitly.
 
 ---
 
-### setCachePath() · <small>[🗎](../../src/ClarityEngineTrait.php#L617)</small>
+### setCachePath() · <small>[🗎](../../src/ClarityEngineTrait.php#L619)</small>
 
 `public function setCachePath(string $path): static`
 
@@ -636,7 +636,7 @@ Set the directory where compiled templates should be cached.
 
 ---
 
-### getCachePath() · <small>[🗎](../../src/ClarityEngineTrait.php#L628)</small>
+### getCachePath() · <small>[🗎](../../src/ClarityEngineTrait.php#L630)</small>
 
 `public function getCachePath(): string`
 
@@ -650,7 +650,49 @@ Get the currently configured cache directory.
 
 ---
 
-### setRevalidateFreq() · <small>[🗎](../../src/ClarityEngineTrait.php#L650)</small>
+### warmCache() · <small>[🗎](../../src/ClarityEngineTrait.php#L665)</small>
+
+`public function warmCache(iterable|null $names = null): Clarity\Engine\WarmupResult`
+
+Compile every template ahead of the first request.
+
+Run this during deployment so no request pays for compilation. The engine
+supplies its own compiler configuration — registry, policy and debug mode —
+which is what makes the warmed classes immediately usable: a compiled class
+records a policy digest and a debug flag, and warming under a different one
+would leave every template to be recompiled on its first render.
+
+```php
+$engine->setLoader(new FileLoader(__DIR__ . '/views'));
+$engine->setCachePath(__DIR__ . '/writable/clarity');
+
+$result = $engine->warmCache();
+if (!$result->ok()) {
+    foreach ($result->failed as $name => $e) {
+        fwrite(STDERR, "{$name}: {$e->getMessage()}\n");
+    }
+    exit(1);
+}
+```
+
+Enumeration comes from the loader, so partials that are only ever included
+are compiled too. This compiles only — it never renders — so a template that
+needs variables causes no problem.
+
+**Parameters**
+
+| Name | Type | Default | Description |
+|---|---|---|---|
+| `$names` | iterable\|null | `null` | Template names, or null to compile every<br>template the loader can enumerate. |
+
+**Return value**
+
+- Type: [WarmupResult](Clarity_Engine_WarmupResult.md)
+
+
+---
+
+### setRevalidateFreq() · <small>[🗎](../../src/ClarityEngineTrait.php#L693)</small>
 
 `public function setRevalidateFreq(int $seconds): static`
 
@@ -680,7 +722,7 @@ Applies per process. `clearCache()` and `invalidate()` take effect immediately.
 
 ---
 
-### getRevalidateFreq() · <small>[🗎](../../src/ClarityEngineTrait.php#L661)</small>
+### getRevalidateFreq() · <small>[🗎](../../src/ClarityEngineTrait.php#L704)</small>
 
 `public function getRevalidateFreq(): int`
 
@@ -694,7 +736,7 @@ How long a freshness verdict is reused for, in seconds.
 
 ---
 
-### flushCache() · <small>[🗎](../../src/ClarityEngineTrait.php#L671)</small>
+### flushCache() · <small>[🗎](../../src/ClarityEngineTrait.php#L714)</small>
 
 `public function flushCache(): static`
 
@@ -707,7 +749,7 @@ Flush all cached compiled templates.
 
 ---
 
-### render() · <small>[🗎](../../src/ClarityEngineTrait.php#L722)</small>
+### render() · <small>[🗎](../../src/ClarityEngineTrait.php#L765)</small>
 
 `public function render(string $view, array $vars = []): string`
 
@@ -768,7 +810,7 @@ $html = $engine->render('admin::dashboard', $data);
 
 ---
 
-### renderPartial() · <small>[🗎](../../src/ClarityEngineTrait.php#L744)</small>
+### renderPartial() · <small>[🗎](../../src/ClarityEngineTrait.php#L787)</small>
 
 `public function renderPartial(string $view, array $vars = []): string`
 
@@ -789,7 +831,7 @@ Render a partial view (without applying a layout) and return the output.
 
 ---
 
-### renderLayout() · <small>[🗎](../../src/ClarityEngineTrait.php#L770)</small>
+### renderLayout() · <small>[🗎](../../src/ClarityEngineTrait.php#L813)</small>
 
 `public function renderLayout(string $layout, string $content, array $vars = []): string`
 

@@ -173,7 +173,7 @@ final class FileLoader implements TemplateLoader
      *
      * @throws ClarityException When the name is absolute, has an empty segment, or contains a control character (C0 range or DEL).
      */
-    private static function normalizeTemplateName(string $name): string
+    private static function normalizeTemplateName(string $name, bool $throw = true): string
     {
         // A leading `/` or `\`, or a drive prefix (`C:`), denotes an absolute
         // location. The drive prefix is refused even without a following
@@ -184,6 +184,9 @@ final class FileLoader implements TemplateLoader
                 || (($name[1] ?? '') === ':' && \ctype_alpha($name[0])));
 
         if ($isAbsolute) {
+            if (!$throw) {
+                return '';
+            }
             throw self::invalidTemplateName($name, 
                 'an absolute name resolves outside the view path. A template is addressed from the view path downward; '
                     . 'to read another tree, register it as a namespace with addNamespace().'
@@ -197,6 +200,9 @@ final class FileLoader implements TemplateLoader
         // One scan instead of one per segment. `\x7F` (DEL) is as unsafe in a
         // path as the C0 range; `!== 0` also covers a `preg_match()` error.
         if (\preg_match('/[\x00-\x1F\x7F]/', $path) !== 0) {
+            if (!$throw) {
+                return '';
+            }
             throw self::invalidTemplateName($name, 'it contains a control character.');
         }
 
@@ -208,6 +214,9 @@ final class FileLoader implements TemplateLoader
                 || \str_ends_with($path, '/')
                 || \str_contains($path, '//')
         ) {
+            if (!$throw) {
+                return '';
+            }
             throw self::invalidTemplateName($name, \str_contains($name, '..')
                 ? "a '..' segment resolves outside the view path by addressing a parent directory. "
                     . 'To read another tree, register it as a namespace with addNamespace().'
@@ -233,4 +242,85 @@ final class FileLoader implements TemplateLoader
     {
         return [];
     }
+
+    /**
+     * @inheritDoc
+     *
+     * Walks the base path and yields each file whose name ends in the configured
+     * extension, expressed the way {@see load()} accepts it: a forward-slash path
+     * relative to the base path with the extension removed.
+     *
+     * Only real directories are descended into. Following a symlinked directory
+     * could walk out of the base path or loop forever, so entries reported as
+     * links are skipped; a template reached through a link is still loadable by
+     * name, it just is not discovered. Dotfiles and dot-directories are skipped as
+     * well — they are tool metadata, not templates.
+     *
+     * A name that {@see normalizeTemplateName()} would reject is skipped rather
+     * than yielded, because `load()` could never serve it and warmup would report
+     * a failure for a template that does not exist.
+     *
+     * @return iterable<string>
+     */
+    public function listTemplates(): iterable
+    {
+        if (!\is_dir($this->basePath)) {
+            return;
+        }
+
+        $suffix = $this->extension;
+
+        yield from $this->scan($this->basePath, '', $suffix);
+    }
+
+    /**
+     * Recursive half of {@see listTemplates()}.
+     *
+     * @param string $directory Absolute directory to read.
+     * @param string $prefix    Slash-separated path of $directory below the base path.
+     * @param string $suffix    Extension to strip, including the leading dot.
+     * @return iterable<string>
+     */
+    private function scan(string $directory, string $prefix, string $suffix): iterable
+    {
+        $entries = @\scandir($directory);
+
+        if ($entries === false) {
+            return;
+        }
+
+        foreach ($entries as $entry) {
+            if ($entry === '.' || $entry === '..' || $entry[0] === '.') {
+                continue;
+            }
+
+            $path = $directory . \DIRECTORY_SEPARATOR . $entry;
+
+            if (\is_dir($path)) {
+                if (\is_link($path)) {
+                    continue;
+                }
+
+                yield from $this->scan($path, $prefix . $entry . '/', $suffix);
+                continue;
+            }
+
+            if (!\is_file($path) || \is_link($path)) {
+                continue;
+            }
+
+            if ($suffix !== '' && !\str_ends_with($entry, $suffix)) {
+                continue;
+            }
+
+            $name = $prefix . ($suffix === '' ? $entry : \substr($entry, 0, -\strlen($suffix)));
+
+            if (self::normalizeTemplateName($name, false) === '') {
+                continue;
+            }
+
+            yield $name;
+        }
+    }
+
 }

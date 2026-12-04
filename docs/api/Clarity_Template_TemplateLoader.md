@@ -9,15 +9,17 @@ A loader translates a logical template name (e.g. 'home', 'admin::dashboard',
 and, lazily, the raw source code.
 
 Implementations:
- - [`FileLoader`](Clarity_Template_FileLoader.md)   — reads from the filesystem (default)
- - [`ArrayLoader`](Clarity_Template_ArrayLoader.md)  — serves templates from an in-memory array
- - [`StringLoader`](Clarity_Template_StringLoader.md) — wraps a single hardcoded template string
+ - [`FileLoader`](Clarity_Template_FileLoader.md)         — reads from the filesystem (default)
+ - [`ArrayLoader`](Clarity_Template_ArrayLoader.md)        — serves templates from an in-memory array
+ - [`StringLoader`](Clarity_Template_StringLoader.md)       — wraps a single hardcoded template string
+ - [`CompositeLoader`](Clarity_Template_CompositeLoader.md)    — tries several loaders in order
+ - [`DomainRouterLoader`](Clarity_Template_DomainRouterLoader.md) — routes `domain::name` to a per-domain loader
 
 Custom loaders can read from databases, remote APIs, PHAR archives, and similar sources.
 
 ## Public methods
 
-### load() · <small>[🗎](../../src/Template/TemplateLoader.php#L32)</small>
+### load() · <small>[🗎](../../src/Template/TemplateLoader.php#L34)</small>
 
 `public function load(string $name): Clarity\Template\TemplateSource|null`
 
@@ -45,7 +47,7 @@ a filemtime() call for file-based loaders. The source is fetched lazily through
 
 ---
 
-### getSubLoaders() · <small>[🗎](../../src/Template/TemplateLoader.php#L42)</small>
+### getSubLoaders() · <small>[🗎](../../src/Template/TemplateLoader.php#L44)</small>
 
 `public function getSubLoaders(): array`
 
@@ -58,6 +60,32 @@ to every FileLoader beneath a DomainRouterLoader.
 
 - Type: `array`
 - Description: The wrapped loaders, or an empty array for a leaf loader.
+
+
+---
+
+### listTemplates() · <small>[🗎](../../src/Template/TemplateLoader.php#L63)</small>
+
+`public function listTemplates(): iterable`
+
+Every template name this loader can serve, as `load()` would accept it.
+
+This exists for build-time warmup: compiling every template ahead of the first
+request moves that cost out of the request path. It is the only way to reach
+templates that are never rendered directly — a partial that is only ever
+`{% include %}`d is inlined into its parent, so nothing else would name it.
+
+Enumeration may do I/O (a directory walk), unlike the rest of the interface,
+because it runs at deploy time rather than per request.
+
+Names must round-trip: for every name yielded where the template exists,
+`load($name)` must return it. Implementations may therefore skip files whose
+names `load()` would reject.
+
+**Return value**
+
+- Type: `iterable`
+- Description: Logical template names. May be lazy.
 
 
 

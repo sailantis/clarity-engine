@@ -11,6 +11,8 @@ use Clarity\Engine\Directive;
 use Clarity\Engine\Policy;
 use Clarity\Engine\Registry;
 use Clarity\Engine\SourceMap;
+use Clarity\Engine\TemplateWarmer;
+use Clarity\Engine\WarmupResult;
 use Clarity\Template\DomainRouterLoader;
 use Clarity\Template\FileLoader;
 use Clarity\Template\TemplateLoader;
@@ -628,6 +630,47 @@ trait ClarityEngineTrait
     public function getCachePath(): string
     {
         return $this->cache->getPath();
+    }
+
+    /**
+     * Compile every template ahead of the first request.
+     *
+     * Run this during deployment so no request pays for compilation. The engine
+     * supplies its own compiler configuration — registry, policy and debug mode —
+     * which is what makes the warmed classes immediately usable: a compiled class
+     * records a policy digest and a debug flag, and warming under a different one
+     * would leave every template to be recompiled on its first render.
+     *
+     * ```php
+     * $engine->setLoader(new FileLoader(__DIR__ . '/views'));
+     * $engine->setCachePath(__DIR__ . '/writable/clarity');
+     *
+     * $result = $engine->warmCache();
+     * if (!$result->ok()) {
+     *     foreach ($result->failed as $name => $e) {
+     *         fwrite(STDERR, "{$name}: {$e->getMessage()}\n");
+     *     }
+     *     exit(1);
+     * }
+     * ```
+     *
+     * Enumeration comes from the loader, so partials that are only ever included
+     * are compiled too. This compiles only — it never renders — so a template that
+     * needs variables causes no problem.
+     *
+     * @param iterable<string>|null $names Template names, or null to compile every
+     *                                    template the loader can enumerate.
+     * @return WarmupResult
+     */
+    public function warmCache(?iterable $names = null): WarmupResult
+    {
+        $this->compiler ??= new Compiler();
+        $this->compiler
+            ->setPolicy($this->getPolicy())
+            ->setRegistry($this->registry)
+            ->setDebugMode($this->debugMode);
+
+        return (new TemplateWarmer($this->compiler, $this->cache, $this->getLoader()))->warm($names);
     }
 
     /**

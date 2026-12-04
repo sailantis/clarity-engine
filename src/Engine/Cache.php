@@ -226,19 +226,48 @@ class Cache
     }
 
     /**
+     * Write a compiled template to disk without loading its class.
+     *
+     * This is the warmup path. {@see writeAndLoad()} `require`s the file so the
+     * render path can instantiate the class immediately, but warming every
+     * template in one process must not declare every one of their classes — a
+     * large application would hold them all in memory for no reason.
+     *
+     * The write is identical to the one {@see writeAndLoad()} performs: atomic
+     * temp-and-rename, unchanged bytes left untouched so a shared OPcache entry
+     * survives, and new files backdated past `opcache.file_update_protection`.
+     *
+     * @param string           $templateName Logical template name.
+     * @param CompiledTemplate $compiled     Result from the compiler.
+     * @return bool  True when the file was written, false when it was already current.
+     */
+    public function write(string $templateName, CompiledTemplate $compiled): bool
+    {
+        $code = "<?php\n" . $compiled->code . "\n";
+
+        $wrote = $this->writeCodeFile($this->cacheFilePath($templateName), $code);
+
+        unset($this->freshCheckedAt[$templateName]);
+
+        return $wrote;
+    }
+
+    /**
      * Atomically write a compiled file unless it already contains these bytes.
      *
      * A temporary file and an atomic rename prevent partial reads. New files are
      * backdated past `opcache.file_update_protection` so OPcache can cache them
      * immediately.
+     *
+     * @return bool True when the file was written, false when it was already current.
      */
-    private function writeCodeFile(string $file, string $code): void
+    private function writeCodeFile(string $file, string $code): bool
     {
         \clearstatcache(true, $file);
 
         // Identical output needs no rewrite, which would discard the shared OPcache entry.
         if (@\is_file($file) && @\file_get_contents($file) === $code) {
-            return;
+            return false;
         }
 
         $path = \dirname($file);
@@ -256,7 +285,7 @@ class Cache
             // Another worker may have written the same file concurrently.
             \clearstatcache(true, $file);
             if (\is_file($file) && @\file_get_contents($file) === $code) {
-                return;
+                return false;
             }
 
             throw new \RuntimeException("Unable to write Clarity cache file: {$file}");
@@ -266,7 +295,7 @@ class Cache
             @\unlink($tmp);
             \clearstatcache(true, $file);
             if (\is_file($file) && @\file_get_contents($file) === $code) {
-                return;
+                return false;
             }
 
             throw new \RuntimeException("Unable to move Clarity cache file into place: {$file}");
@@ -282,6 +311,8 @@ class Cache
         if (\function_exists('opcache_invalidate')) {
             @\opcache_invalidate($file, true);
         }
+
+        return true;
     }
 
     /**

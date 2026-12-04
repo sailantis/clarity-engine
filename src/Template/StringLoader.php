@@ -54,6 +54,14 @@ final class StringLoader implements TemplateLoader
     }
 
     /**
+     * @inheritDoc
+     */
+    public function listTemplates(): iterable
+    {
+        return [$this->name];
+    }
+
+    /**
      * Replace the template source.
      *
      * The revision is recomputed, so the next render recompiles the template if the source changed.

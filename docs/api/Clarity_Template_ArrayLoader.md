@@ -82,7 +82,33 @@ to every FileLoader beneath a DomainRouterLoader.
 
 ---
 
-### set() · <small>[🗎](../../src/Template/ArrayLoader.php#L63)</small>
+### listTemplates() · <small>[🗎](../../src/Template/ArrayLoader.php#L60)</small>
+
+`public function listTemplates(): iterable`
+
+Every template name this loader can serve, as `load()` would accept it.
+
+This exists for build-time warmup: compiling every template ahead of the first
+request moves that cost out of the request path. It is the only way to reach
+templates that are never rendered directly — a partial that is only ever
+`{% include %}`d is inlined into its parent, so nothing else would name it.
+
+Enumeration may do I/O (a directory walk), unlike the rest of the interface,
+because it runs at deploy time rather than per request.
+
+Names must round-trip: for every name yielded where the template exists,
+`load($name)` must return it. Implementations may therefore skip files whose
+names `load()` would reject.
+
+**Return value**
+
+- Type: `iterable`
+- Description: Logical template names. May be lazy.
+
+
+---
+
+### set() · <small>[🗎](../../src/Template/ArrayLoader.php#L71)</small>
 
 `public function set(string $name, string $code): static`
 

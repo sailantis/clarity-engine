@@ -183,7 +183,37 @@ preserve the OPcache entry.
 
 ---
 
-### cacheFilePath() · <small>[🗎](../../src/Engine/Cache.php#L302)</small>
+### write() · <small>[🗎](../../src/Engine/Cache.php#L244)</small>
+
+`public function write(string $templateName, Clarity\Engine\CompiledTemplate $compiled): bool`
+
+Write a compiled template to disk without loading its class.
+
+This is the warmup path. `writeAndLoad()` `require`s the file so the
+render path can instantiate the class immediately, but warming every
+template in one process must not declare every one of their classes — a
+large application would hold them all in memory for no reason.
+
+The write is identical to the one `writeAndLoad()` performs: atomic
+temp-and-rename, unchanged bytes left untouched so a shared OPcache entry
+survives, and new files backdated past `opcache.file_update_protection`.
+
+**Parameters**
+
+| Name | Type | Default | Description |
+|---|---|---|---|
+| `$templateName` | string | - | Logical template name. |
+| `$compiled` | [CompiledTemplate](Clarity_Engine_CompiledTemplate.md) | - | Result from the compiler. |
+
+**Return value**
+
+- Type: `bool`
+- Description: True when the file was written, false when it was already current.
+
+
+---
+
+### cacheFilePath() · <small>[🗎](../../src/Engine/Cache.php#L333)</small>
 
 `public function cacheFilePath(string $templateName): string`
 
@@ -204,7 +234,7 @@ The first two hash characters select one of up to 256 subdirectories.
 
 ---
 
-### invalidate() · <small>[🗎](../../src/Engine/Cache.php#L312)</small>
+### invalidate() · <small>[🗎](../../src/Engine/Cache.php#L343)</small>
 
 `public function invalidate(string $templateName): void`
 
@@ -223,7 +253,7 @@ Delete a template's cache file and clear its in-process mappings.
 
 ---
 
-### flush() · <small>[🗎](../../src/Engine/Cache.php#L335)</small>
+### flush() · <small>[🗎](../../src/Engine/Cache.php#L366)</small>
 
 `public function flush(): void`
 
@@ -236,7 +266,7 @@ Delete cached files and clear per-template in-process mappings.
 
 ---
 
-### getLoadedClassName() · <small>[🗎](../../src/Engine/Cache.php#L372)</small>
+### getLoadedClassName() · <small>[🗎](../../src/Engine/Cache.php#L403)</small>
 
 `public function getLoadedClassName(string $templateName): string|null`
 
@@ -255,7 +285,7 @@ Return the loaded class name for a template, or null if it is not loaded.
 
 ---
 
-### getLoadedCodeFile() · <small>[🗎](../../src/Engine/Cache.php#L382)</small>
+### getLoadedCodeFile() · <small>[🗎](../../src/Engine/Cache.php#L413)</small>
 
 `public function getLoadedCodeFile(string $templateName): string|null`
 

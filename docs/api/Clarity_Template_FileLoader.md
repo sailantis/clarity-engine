@@ -174,7 +174,7 @@ one produced by a `..` reference), or contains a control character.
 
 ---
 
-### getSubLoaders() · <small>[🗎](../../src/Template/FileLoader.php#L232)</small>
+### getSubLoaders() · <small>[🗎](../../src/Template/FileLoader.php#L241)</small>
 
 `public function getSubLoaders(): array`
 
@@ -187,6 +187,17 @@ to every FileLoader beneath a DomainRouterLoader.
 
 - Type: `array`
 - Description: The wrapped loaders, or an empty array for a leaf loader.
+
+
+---
+
+### listTemplates() · <small>[🗎](../../src/Template/FileLoader.php#L265)</small>
+
+`public function listTemplates(): iterable`
+
+**Return value**
+
+- Type: `iterable`
 
 
 

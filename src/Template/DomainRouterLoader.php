@@ -116,4 +116,46 @@ final class DomainRouterLoader implements TemplateLoader
         return $loaders;
     }
 
+    /**
+     * @inheritDoc
+     *
+     * Each domain's names are qualified with `domain::` so they resolve the way
+     * {@see load()} expects. The fallback serves names without a domain prefix, so
+     * its names are yielded unqualified.
+     *
+     * A domain name is skipped when a fallback already serves the identical
+     * qualified string — that cannot happen with a `::` prefix, but the dedupe
+     * keeps the yield free of duplicates regardless of configuration.
+     */
+    public function listTemplates(): iterable
+    {
+        $seen = [];
+
+        foreach ($this->domainLoaders as $domain => $loader) {
+            foreach ($loader->listTemplates() as $localName) {
+                $name = $domain . '::' . $localName;
+
+                if (isset($seen[$name])) {
+                    continue;
+                }
+
+                $seen[$name] = true;
+                yield $name;
+            }
+        }
+
+        if ($this->fallback === null) {
+            return;
+        }
+
+        foreach ($this->fallback->listTemplates() as $name) {
+            if (isset($seen[$name])) {
+                continue;
+            }
+
+            $seen[$name] = true;
+            yield $name;
+        }
+    }
+
 }

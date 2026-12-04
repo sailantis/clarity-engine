@@ -53,4 +53,29 @@ class CompositeLoader implements TemplateLoader
         return $this->loaders;
     }
 
+    /**
+     * @inheritDoc
+     *
+     * The union of every sub-loader, in the order they are tried, with the first
+     * loader to name a template winning — exactly the precedence {@see load()}
+     * applies. A later loader listing a name the first one already serves would
+     * never be reached by `load()`, so listing it twice would misrepresent what a
+     * compile of that name would actually produce.
+     */
+    public function listTemplates(): iterable
+    {
+        $seen = [];
+
+        foreach ($this->loaders as $loader) {
+            foreach ($loader->listTemplates() as $name) {
+                if (isset($seen[$name])) {
+                    continue;
+                }
+
+                $seen[$name] = true;
+                yield $name;
+            }
+        }
+    }
+
 }

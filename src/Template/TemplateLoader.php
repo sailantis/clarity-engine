@@ -9,9 +9,11 @@ namespace Clarity\Template;
  * and, lazily, the raw source code.
  *
  * Implementations:
- *  - {@see FileLoader}   — reads from the filesystem (default)
- *  - {@see ArrayLoader}  — serves templates from an in-memory array
- *  - {@see StringLoader} — wraps a single hardcoded template string
+ *  - {@see FileLoader}         — reads from the filesystem (default)
+ *  - {@see ArrayLoader}        — serves templates from an in-memory array
+ *  - {@see StringLoader}       — wraps a single hardcoded template string
+ *  - {@see CompositeLoader}    — tries several loaders in order
+ *  - {@see DomainRouterLoader} — routes `domain::name` to a per-domain loader
  *
  * Custom loaders can read from databases, remote APIs, PHAR archives, and similar sources.
  */
@@ -40,4 +42,23 @@ interface TemplateLoader
      * @return TemplateLoader[] The wrapped loaders, or an empty array for a leaf loader.
      */
     public function getSubLoaders(): array;
+
+    /**
+     * Every template name this loader can serve, as `load()` would accept it.
+     *
+     * This exists for build-time warmup: compiling every template ahead of the first
+     * request moves that cost out of the request path. It is the only way to reach
+     * templates that are never rendered directly — a partial that is only ever
+     * `{% include %}`d is inlined into its parent, so nothing else would name it.
+     *
+     * Enumeration may do I/O (a directory walk), unlike the rest of the interface,
+     * because it runs at deploy time rather than per request.
+     *
+     * Names must round-trip: for every name yielded where the template exists,
+     * `load($name)` must return it. Implementations may therefore skip files whose
+     * names `load()` would reject.
+     *
+     * @return iterable<string> Logical template names. May be lazy.
+     */
+    public function listTemplates(): iterable;
 }

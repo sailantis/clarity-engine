@@ -35,7 +35,9 @@
 - [Policy](Clarity_Engine_Policy.md) `Clarity\Engine\Policy`
 - [Registry](Clarity_Engine_Registry.md) `Clarity\Engine\Registry`
 - [SourceMap](Clarity_Engine_SourceMap.md) `Clarity\Engine\SourceMap`
+- [TemplateWarmer](Clarity_Engine_TemplateWarmer.md) `Clarity\Engine\TemplateWarmer`
 - [Tokenizer](Clarity_Engine_Tokenizer.md) `Clarity\Engine\Tokenizer`
+- [WarmupResult](Clarity_Engine_WarmupResult.md) `Clarity\Engine\WarmupResult`
 
 ### `Clarity\Engine\Compiler`
 

@@ -216,6 +216,62 @@ cache/clarity/
 Each name is a deterministic hash of the template name, so a template has exactly
 one cache file and a changed template overwrites it.
 
+### Warming the Cache at Deploy Time
+
+Warm templates during deployment to compile them before requests arrive.
+
+```php
+$engine->setLoader(new FileLoader(__DIR__ . '/views'));
+$engine->setCachePath(__DIR__ . '/writable/clarity');
+
+$result = $engine->warmCache();
+
+if (!$result->ok()) {
+    foreach ($result->failed as $name => $e) {
+        fwrite(STDERR, "{$name}: {$e->getMessage()}\n");
+    }
+    exit(1);
+}
+
+echo $result->summary(), "\n";   // e.g. "42 written, 3 unchanged"
+```
+
+`warmCache()` enumerates templates through the loader, including partials used only
+by `{% include %}`. It compiles without rendering, so templates may require variables.
+
+The result reports `written`, `unchanged`, and `failed` templates. Unchanged files
+retain their OPcache entries, and `ok()` is false if any template failed.
+
+Templates are processed independently:
+
+- Failures are reported and processing continues.
+- Generated PHP is checked with `token_get_all(TOKEN_PARSE)` before it is written.
+- Existing cache files are not deleted or truncated, so a failed deploy can be
+  rolled back by not promoting it.
+
+Warmup uses the engine's policy and debug mode. Compiled classes record a policy
+digest; mismatched settings cause recompilation on first render.
+
+Pass template names to warm a subset:
+
+```php
+$engine->warmCache(['home', 'admin::dashboard']);
+```
+
+Use `TemplateWarmer` directly when you do not need an engine:
+
+```php
+use Clarity\Engine\Cache;
+use Clarity\Engine\Compiler;
+use Clarity\Engine\TemplateWarmer;
+
+$warmer = new TemplateWarmer(Compiler::default(), new Cache($cacheDir), $loader);
+$result = $warmer->warm();
+```
+
+> `warmCache()` writes compiled files without loading their classes, so large warmups
+> do not keep every template class in memory.
+
 ## Auto-Escaping
 
 Clarity automatically escapes all output for security by default.

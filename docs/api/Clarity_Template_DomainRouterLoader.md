@@ -159,6 +159,18 @@ to every FileLoader beneath a DomainRouterLoader.
 - Description: The wrapped loaders, or an empty array for a leaf loader.
 
 
+---
+
+### listTemplates() · <small>[🗎](../../src/Template/DomainRouterLoader.php#L130)</small>
+
+`public function listTemplates(): iterable`
+
+**Return value**
+
+- Type: `iterable`
+- Description: Logical template names. May be lazy.
+
+
 
 ---
 
