@@ -378,7 +378,8 @@ trait InheritanceTrait
         array $childBlocks,
         string $layoutSource,
         string $layoutName,
-        int $layoutBodyOffset
+        int $layoutBodyOffset,
+        ?TagMap $map = null
     ): string {
         // No block tags: the body is passed through unchanged. This is the hot
         // path for a layout with no blocks and for every recursive call that
@@ -387,7 +388,10 @@ trait InheritanceTrait
             return $layoutBody;
         }
 
-        $map    = $this->tagMap($layoutBody);
+        // The caller may already hold a map covering these bytes (the layout's
+        // own scan), in which case the content was scanned as part of it and
+        // re-scanning the substring would repeat that work.
+        $map ??= $this->tagMap($layoutBody);
         $pairs  = $map->pairs('block', 'endblock');
         $result = '';
         $offset = 0;
@@ -427,7 +431,8 @@ trait InheritanceTrait
                     $childBlocks,
                     $layoutSource,
                     $layoutName,
-                    $layoutBodyOffset + $open->end
+                    $layoutBodyOffset + $open->end,
+                    $map->slice($open->end, $close->start, $parentContent)
                 );
             }
 

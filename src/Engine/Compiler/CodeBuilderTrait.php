@@ -2,6 +2,7 @@
 
 namespace Clarity\Engine\Compiler;
 
+use Clarity\Engine\CompilerVersion;
 use Clarity\Engine\SourceMap;
 
 /**
@@ -17,6 +18,11 @@ trait CodeBuilderTrait
      */
     private function updateContextFromText(string $text): void
     {
+        // Quick check to skip regexes if no script/style tags are present.
+        if (\stripos($text, 'script') === false && \stripos($text, 'style') === false) {
+            return;
+        }
+
         $lastPos = -1;
         $newCtx  = null;
 
@@ -128,7 +134,7 @@ trait CodeBuilderTrait
         // instead of a nested array literal per range.
         $mapExport    = SourceMap::packedLiteral($this->sourceMap);
         $debugFlag    = $this->debugMode ? 'true' : 'false';
-        $versionInt   = self::COMPILER_VERSION;
+        $versionInt   = CompilerVersion::CURRENT;
         $policyDigest = $this->policy->digest();
 
         // Detect which registries are actually referenced in the compiled body.

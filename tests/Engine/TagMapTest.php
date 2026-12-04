@@ -145,4 +145,46 @@ final class TagMapTest extends TestCase
         self::assertSame('if', $map->blocks(['if', 'elseif'])[0]->keyword());
         self::assertSame('elseif', $map->blocks(['if', 'elseif'])[1]->keyword());
     }
+
+    /**
+     * A slice must answer exactly what a fresh scan of the same bytes would, and
+     * with offsets relative to the slice — that equivalence is what lets the
+     * inheritance merge reuse a parent scan instead of re-scanning a block body.
+     */
+    public function testSliceMatchesAFreshScanOfTheSameBytes(): void
+    {
+        $source = '{% block outer %}<p>x</p>{% block inner %}{% if a %}y{% endif %}{% endblock %}{% endblock %}';
+        $map    = TagMap::fromSource($source);
+
+        $open  = $map->first('block');
+        $close = $map->blocks(['endblock'])[\count($map->blocks(['endblock'])) - 1];
+
+        $start      = $open->end;
+        $end        = $close->start;
+        $sliceText  = \substr($source, $start, $end - $start);
+        $slice      = $map->slice($start, $end, $sliceText);
+        $fresh      = TagMap::fromSource($sliceText);
+
+        self::assertCount(\count($fresh->all()), $slice->all());
+
+        foreach ($fresh->all() as $i => $expected) {
+            $actual = $slice->all()[$i];
+            self::assertSame($expected->keyword(), $actual->keyword());
+            self::assertSame($expected->content, $actual->content);
+            self::assertSame($expected->start, $actual->start, 'offsets are rebased onto the slice');
+            self::assertSame($expected->end, $actual->end);
+        }
+    }
+
+    public function testSliceExcludesTagsOutsideItsBounds(): void
+    {
+        $source = '{% block a %}in{% endblock %}{% block b %}out{% endblock %}';
+        $map    = TagMap::fromSource($source);
+
+        // Bound a slice to the first block's content only.
+        $slice = $map->slice(13, 15, 'in');
+
+        self::assertSame([], $slice->all());
+        self::assertSame('in', $slice->source());
+    }
 }

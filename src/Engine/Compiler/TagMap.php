@@ -258,4 +258,57 @@ final class TagMap
     {
         return [$this->between($open, $close), $open->end];
     }
+
+    /**
+     * The tags lying inside a slice of this map's source, rebased onto it.
+     *
+     * A block's content is a substring of the layout — which this map has already
+     * scanned. `mergeBlocks()` recurses into that content, and scanning it again
+     * repeats work on bytes the map already understood. This returns the same
+     * tags the substring would scan to, so the recursion can reuse them.
+     *
+     * Only complete tags inside the slice are kept: a tag straddling a boundary
+     * cannot exist, because the bound is always a tag boundary (`between()`).
+     * Offsets are rebased so the result describes the slice, not the parent.
+     *
+     * @param int $start Absolute offset of the slice in {@see $source}.
+     * @param int $end   Absolute offset one past its last byte.
+     */
+    public function sliceTags(int $start, int $end): array
+    {
+        $tags = [];
+
+        foreach ($this->tags as $tag) {
+            if ($tag->start < $start) {
+                continue;
+            }
+
+            if ($tag->end > $end) {
+                break;
+            }
+
+            $tags[] = new Tag(
+                $tag->type,
+                $tag->content,
+                $tag->line,
+                $tag->start - $start,
+                $tag->end - $start,
+            );
+        }
+
+        return $tags;
+    }
+
+    /**
+     * A map over a slice of this source, built from the tags already scanned.
+     *
+     * See {@see sliceTags()} for why this is not a second scan.
+     *
+     * @param int $start Absolute offset of the slice in {@see $source}.
+     * @param int $end   Absolute offset one past its last byte.
+     */
+    public function slice(int $start, int $end, string $source): self
+    {
+        return new self($source, $this->sliceTags($start, $end));
+    }
 }

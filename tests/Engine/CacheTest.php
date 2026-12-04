@@ -4,6 +4,7 @@ namespace Clarity\Tests\Engine;
 use Clarity\ClarityEngine;
 use Clarity\Engine\Cache;
 use Clarity\Engine\Compiler;
+use Clarity\Engine\CompilerVersion;
 use Clarity\Tests\BaseTestCase;
 use Clarity\Tests\TestEnvironment;
 
@@ -152,8 +153,33 @@ class CacheTest extends BaseTestCase
 
         $this->assertIsString($compiled);
         $this->assertStringContainsString(
-            'public static int $compilerVersion = ' . Compiler::COMPILER_VERSION . ';',
+            'public static int $compilerVersion = ' . CompilerVersion::CURRENT  . ';',
             $compiled
+        );
+    }
+
+    /**
+     * The cache's freshness check must read the version through CompilerVersion,
+     * not Compiler.
+     *
+     * A warm request that serves a fresh entry never otherwise needs the
+     * compiler, and naming the class here pulled in 16 files (the compiler and
+     * eleven tokenizer traits) to compare one int. This pins the indirection so
+     * a later refactor cannot quietly put the dependency back.
+     */
+    public function testCompilerVersionIsReadableWithoutLoadingTheCompiler(): void
+    {
+        // The cache source must not name Compiler for the version comparison.
+        $cacheSource = file_get_contents(
+            \dirname((new \ReflectionClass(Cache::class))->getFileName()) . '/Cache.php'
+        );
+
+        $this->assertIsString($cacheSource);
+        $this->assertStringContainsString('CompilerVersion::CURRENT', $cacheSource);
+        $this->assertStringNotContainsString(
+            'Compiler::COMPILER_VERSION',
+            $cacheSource,
+            'Cache::isFresh() must not load the compiler on the warm path.'
         );
     }
 
@@ -316,7 +342,7 @@ class CacheTest extends BaseTestCase
 
         // 3. And the metadata itself is untouched by the annotation change.
         $this->assertStringContainsString(
-            'public static int $compilerVersion = ' . Compiler::COMPILER_VERSION . ';',
+            'public static int $compilerVersion = ' . CompilerVersion::CURRENT . ';',
             $code
         );
         $this->assertStringContainsString("public static string \$sourceMap = '", $code);
@@ -413,7 +439,7 @@ class CacheTest extends BaseTestCase
 
         $className = (string) $cache->getLoadedClassName('self_describing');
 
-        $this->assertSame(Compiler::COMPILER_VERSION, $className::$compilerVersion);
+        $this->assertSame(CompilerVersion::CURRENT, $className::$compilerVersion);
         $this->assertArrayHasKey('self_describing', $className::$dependencies);
         $this->assertSame([], \glob(\dirname($cache->cacheFilePath('self_describing')) . '/*.ptr') ?: []);
     }

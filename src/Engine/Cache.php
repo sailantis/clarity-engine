@@ -129,7 +129,11 @@ class Cache
         }
 
         // Check if the emitted bytecode comes from the current compiler.
-        if (($className::$compilerVersion ?? 0) !== Compiler::COMPILER_VERSION) {
+        //
+        // Read through CompilerVersion, not Compiler: this runs on every request
+        // that serves a fresh entry, and naming Compiler here would load the
+        // compiler and its tokenizer traits (16 files) merely to compare an int.
+        if (($className::$compilerVersion ?? 0) !== CompilerVersion::CURRENT) {
             unset($this->freshCheckedAt[$templateName]);
             return false;
         }

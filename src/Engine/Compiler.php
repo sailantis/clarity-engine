@@ -41,11 +41,6 @@ class Compiler
     use CodeBuilderTrait;
     use PairedDirectiveTrait;
 
-    /**
-     * Bump when compiler changes alter emitted PHP independently of policy.
-     * Policy changes are tracked by the compiled class's policy digest.
-     */
-    public const COMPILER_VERSION = 36;
 
     /**
      * Reserved prefix for PHP variables bound by the engine, such as `__c_va`
@@ -263,6 +258,13 @@ class Compiler
         $this->tokenizer = new Tokenizer();
     }
 
+    /**
+     * A compiler with the default registry and policy.
+     *
+     * `ClarityEngine` builds its own compiler (`new Compiler()` plus the engine's
+     * registry and policy) and never calls this, so this factory is for the
+     * standalone use case — tests, scripts, and compile-time tooling.
+     */
     public static function default(): static
     {
         $c = new static();

@@ -22,12 +22,11 @@ used because success closes the buffer, and a template may close it early.
 
 ## Public Constants
 
-- **COMPILER_VERSION** = `36`
 - **INTERNAL_PREFIX** = `'__c_'`
 
 ## Public methods
 
-### __construct() · <small>[🗎](../../src/Engine/Compiler.php#L261)</small>
+### __construct() · <small>[🗎](../../src/Engine/Compiler.php#L256)</small>
 
 `public function __construct(): mixed`
 
@@ -38,9 +37,15 @@ used because success closes the buffer, and a template may close it early.
 
 ---
 
-### default() · <small>[🗎](../../src/Engine/Compiler.php#L266)</small>
+### default() · <small>[🗎](../../src/Engine/Compiler.php#L268)</small>
 
 `public static function default(): static`
+
+A compiler with the default registry and policy.
+
+`ClarityEngine` builds its own compiler (`new Compiler()` plus the engine's
+registry and policy) and never calls this, so this factory is for the
+standalone use case — tests, scripts, and compile-time tooling.
 
 **Return value**
 
@@ -49,7 +54,7 @@ used because success closes the buffer, and a template may close it early.
 
 ---
 
-### setRegistry() · <small>[🗎](../../src/Engine/Compiler.php#L278)</small>
+### setRegistry() · <small>[🗎](../../src/Engine/Compiler.php#L280)</small>
 
 `public function setRegistry(Clarity\Engine\Registry $registry): static`
 
@@ -66,7 +71,7 @@ used because success closes the buffer, and a template may close it early.
 
 ---
 
-### setDebugMode() · <small>[🗎](../../src/Engine/Compiler.php#L285)</small>
+### setDebugMode() · <small>[🗎](../../src/Engine/Compiler.php#L287)</small>
 
 `public function setDebugMode(bool $debug): static`
 
@@ -83,7 +88,7 @@ used because success closes the buffer, and a template may close it early.
 
 ---
 
-### setPolicy() · <small>[🗎](../../src/Engine/Compiler.php#L301)</small>
+### setPolicy() · <small>[🗎](../../src/Engine/Compiler.php#L303)</small>
 
 `public function setPolicy(Clarity\Engine\Policy $policy): static`
 

@@ -272,6 +272,58 @@ to map a position inside it back to the template.
 - Type: `array`
 
 
+---
+
+### sliceTags() · <small>[🗎](../../src/Engine/Compiler/TagMap.php#L277)</small>
+
+`public function sliceTags(int $start, int $end): array`
+
+The tags lying inside a slice of this map's source, rebased onto it.
+
+A block's content is a substring of the layout — which this map has already
+scanned. `mergeBlocks()` recurses into that content, and scanning it again
+repeats work on bytes the map already understood. This returns the same
+tags the substring would scan to, so the recursion can reuse them.
+
+Only complete tags inside the slice are kept: a tag straddling a boundary
+cannot exist, because the bound is always a tag boundary (`between()`).
+Offsets are rebased so the result describes the slice, not the parent.
+
+**Parameters**
+
+| Name | Type | Default | Description |
+|---|---|---|---|
+| `$start` | int | - | Absolute offset of the slice in `$source`. |
+| `$end` | int | - | Absolute offset one past its last byte. |
+
+**Return value**
+
+- Type: `array`
+
+
+---
+
+### slice() · <small>[🗎](../../src/Engine/Compiler/TagMap.php#L310)</small>
+
+`public function slice(int $start, int $end, string $source): Clarity\Engine\Compiler\TagMap`
+
+A map over a slice of this source, built from the tags already scanned.
+
+See `sliceTags()` for why this is not a second scan.
+
+**Parameters**
+
+| Name | Type | Default | Description |
+|---|---|---|---|
+| `$start` | int | - | Absolute offset of the slice in `$source`. |
+| `$end` | int | - | Absolute offset one past its last byte. |
+| `$source` | string | - |  |
+
+**Return value**
+
+- Type: [TagMap](Clarity_Engine_Compiler_TagMap.md)
+
+
 
 ---
 

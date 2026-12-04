@@ -138,7 +138,7 @@ A positive verdict is reused for `$revalidateFreq` seconds when enabled.
 
 ---
 
-### load() · <small>[🗎](../../src/Engine/Cache.php#L168)</small>
+### load() · <small>[🗎](../../src/Engine/Cache.php#L172)</small>
 
 `public function load(string $templateName): string|null`
 
@@ -158,7 +158,7 @@ Return the class name for a loaded or loadable compiled template.
 
 ---
 
-### writeAndLoad() · <small>[🗎](../../src/Engine/Cache.php#L200)</small>
+### writeAndLoad() · <small>[🗎](../../src/Engine/Cache.php#L204)</small>
 
 `public function writeAndLoad(string $templateName, Clarity\Engine\CompiledTemplate $compiled): string`
 
@@ -183,7 +183,7 @@ preserve the OPcache entry.
 
 ---
 
-### cacheFilePath() · <small>[🗎](../../src/Engine/Cache.php#L298)</small>
+### cacheFilePath() · <small>[🗎](../../src/Engine/Cache.php#L302)</small>
 
 `public function cacheFilePath(string $templateName): string`
 
@@ -204,7 +204,7 @@ The first two hash characters select one of up to 256 subdirectories.
 
 ---
 
-### invalidate() · <small>[🗎](../../src/Engine/Cache.php#L308)</small>
+### invalidate() · <small>[🗎](../../src/Engine/Cache.php#L312)</small>
 
 `public function invalidate(string $templateName): void`
 
@@ -223,7 +223,7 @@ Delete a template's cache file and clear its in-process mappings.
 
 ---
 
-### flush() · <small>[🗎](../../src/Engine/Cache.php#L331)</small>
+### flush() · <small>[🗎](../../src/Engine/Cache.php#L335)</small>
 
 `public function flush(): void`
 
@@ -236,7 +236,7 @@ Delete cached files and clear per-template in-process mappings.
 
 ---
 
-### getLoadedClassName() · <small>[🗎](../../src/Engine/Cache.php#L368)</small>
+### getLoadedClassName() · <small>[🗎](../../src/Engine/Cache.php#L372)</small>
 
 `public function getLoadedClassName(string $templateName): string|null`
 
@@ -255,7 +255,7 @@ Return the loaded class name for a template, or null if it is not loaded.
 
 ---
 
-### getLoadedCodeFile() · <small>[🗎](../../src/Engine/Cache.php#L378)</small>
+### getLoadedCodeFile() · <small>[🗎](../../src/Engine/Cache.php#L382)</small>
 
 `public function getLoadedCodeFile(string $templateName): string|null`
 
