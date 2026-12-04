@@ -4,7 +4,7 @@
 
 Cache for compiled Clarity template classes.
 
-Each template has one compiled PHP file at `<bucket>/<hash>.php`, where the
+Each template has one compiled PHP file at `<path>/<hash>.php`, where the
 hash is derived from its name (`templateHash()`). The class stores its
 compiler version, policy digest, debug flag, and dependency revisions.
 
@@ -17,7 +17,7 @@ comparison runs during compilation and adds no work to rendering.
 
 `public static function templateHash(string $templateName): string`
 
-Return the 32-character `xxh128` digest used in cache paths.
+Return the 16-character `xxh3` digest used in cache paths.
 
 This stable hash is for cache naming, not collision resistance.
 
@@ -34,7 +34,7 @@ This stable hash is for cache naming, not collision resistance.
 
 ---
 
-### __construct() · <small>[🗎](../../src/Engine/Cache.php#L65)</small>
+### __construct() · <small>[🗎](../../src/Engine/Cache.php#L57)</small>
 
 `public function __construct(string $path = ''): mixed`
 
@@ -51,7 +51,7 @@ This stable hash is for cache naming, not collision resistance.
 
 ---
 
-### setPath() · <small>[🗎](../../src/Engine/Cache.php#L75)</small>
+### setPath() · <small>[🗎](../../src/Engine/Cache.php#L67)</small>
 
 `public function setPath(string $path): static`
 
@@ -70,7 +70,7 @@ Change the cache directory and clear per-template in-process state.
 
 ---
 
-### getPath() · <small>[🗎](../../src/Engine/Cache.php#L85)</small>
+### getPath() · <small>[🗎](../../src/Engine/Cache.php#L75)</small>
 
 `public function getPath(): string`
 
@@ -81,7 +81,7 @@ Change the cache directory and clear per-template in-process state.
 
 ---
 
-### setRevalidateFreq() · <small>[🗎](../../src/Engine/Cache.php#L97)</small>
+### setRevalidateFreq() · <small>[🗎](../../src/Engine/Cache.php#L87)</small>
 
 `public function setRevalidateFreq(int $seconds): static`
 
@@ -102,7 +102,7 @@ A value of 0 checks the filesystem on every render.
 
 ---
 
-### getRevalidateFreq() · <small>[🗎](../../src/Engine/Cache.php#L107)</small>
+### getRevalidateFreq() · <small>[🗎](../../src/Engine/Cache.php#L97)</small>
 
 `public function getRevalidateFreq(): int`
 
@@ -115,7 +115,7 @@ Number of seconds a fresh verdict is reused for.
 
 ---
 
-### isFresh() · <small>[🗎](../../src/Engine/Cache.php#L123)</small>
+### isFresh() · <small>[🗎](../../src/Engine/Cache.php#L113)</small>
 
 `public function isFresh(string $templateName, callable $revisionFor): bool`
 
@@ -138,7 +138,7 @@ A positive verdict is reused for `$revalidateFreq` seconds when enabled.
 
 ---
 
-### load() · <small>[🗎](../../src/Engine/Cache.php#L178)</small>
+### load() · <small>[🗎](../../src/Engine/Cache.php#L168)</small>
 
 `public function load(string $templateName): string|null`
 
@@ -158,7 +158,7 @@ Return the class name for a loaded or loadable compiled template.
 
 ---
 
-### writeAndLoad() · <small>[🗎](../../src/Engine/Cache.php#L276)</small>
+### writeAndLoad() · <small>[🗎](../../src/Engine/Cache.php#L200)</small>
 
 `public function writeAndLoad(string $templateName, Clarity\Engine\CompiledTemplate $compiled): string`
 
@@ -183,7 +183,7 @@ preserve the OPcache entry.
 
 ---
 
-### cacheFilePath() · <small>[🗎](../../src/Engine/Cache.php#L370)</small>
+### cacheFilePath() · <small>[🗎](../../src/Engine/Cache.php#L298)</small>
 
 `public function cacheFilePath(string $templateName): string`
 
@@ -204,7 +204,7 @@ The first two hash characters select one of up to 256 subdirectories.
 
 ---
 
-### invalidate() · <small>[🗎](../../src/Engine/Cache.php#L381)</small>
+### invalidate() · <small>[🗎](../../src/Engine/Cache.php#L308)</small>
 
 `public function invalidate(string $templateName): void`
 
@@ -223,7 +223,7 @@ Delete a template's cache file and clear its in-process mappings.
 
 ---
 
-### flush() · <small>[🗎](../../src/Engine/Cache.php#L404)</small>
+### flush() · <small>[🗎](../../src/Engine/Cache.php#L331)</small>
 
 `public function flush(): void`
 
@@ -236,7 +236,7 @@ Delete cached files and clear per-template in-process mappings.
 
 ---
 
-### getLoadedClassName() · <small>[🗎](../../src/Engine/Cache.php#L439)</small>
+### getLoadedClassName() · <small>[🗎](../../src/Engine/Cache.php#L368)</small>
 
 `public function getLoadedClassName(string $templateName): string|null`
 
@@ -255,7 +255,7 @@ Return the loaded class name for a template, or null if it is not loaded.
 
 ---
 
-### getLoadedCodeFile() · <small>[🗎](../../src/Engine/Cache.php#L449)</small>
+### getLoadedCodeFile() · <small>[🗎](../../src/Engine/Cache.php#L378)</small>
 
 `public function getLoadedCodeFile(string $templateName): string|null`
 

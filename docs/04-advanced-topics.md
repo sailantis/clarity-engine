@@ -144,14 +144,13 @@ Clarity compiles `.clarity.html` templates into PHP classes and caches them on d
 
 ### One File Per Template
 
-Each template maps to one compiled PHP file:
+Each template maps to one compiled PHP file, directly in the cache directory:
 
 ```
-cache/clarity/a1/
-└── a1b2c3d4…cdef.php
+cache/clarity/a1b2c3d4…cdef.php
 ```
 
-The path uses an `xxh128` hash of the template name
+The path uses an `xxh3` hash of the template name
 (`Cache::templateHash()`). The class name includes a digest of its generated source,
 so unchanged recompiles can reuse the loaded class.
 

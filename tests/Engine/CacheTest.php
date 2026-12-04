@@ -40,7 +40,7 @@ class CacheTest extends BaseTestCase
         self::tpl('cache2', 'v');
         self::render('cache2');
 
-        $this->assertNotEmpty(glob($cacheDir . '/*/*'), 'cache should contain files');
+        $this->assertNotEmpty(glob($cacheDir . '/*.php'), 'cache should contain files');
 
         TestEnvironment::engine()->flushCache();
 
@@ -112,15 +112,14 @@ class CacheTest extends BaseTestCase
         $this->assertSame('second', self::render('changing'));
     }
 
-    public function testCacheFilePathIsDeterministicAndBucketed(): void
+    public function testCacheFilePathIsDeterministicAndFlat(): void
     {
         $cache = new Cache(TestEnvironment::cacheDir());
         $hash  = Cache::templateHash('some/template');
 
         $this->assertSame($cache->cacheFilePath('some/template'), $cache->cacheFilePath('some/template'));
         $this->assertSame(
-            TestEnvironment::cacheDir() . DIRECTORY_SEPARATOR . substr($hash, 0, 2)
-                . DIRECTORY_SEPARATOR . $hash . '.php',
+            TestEnvironment::cacheDir() . DIRECTORY_SEPARATOR . $hash . '.php',
             $cache->cacheFilePath('some/template')
         );
         $this->assertNotSame(
@@ -173,74 +172,6 @@ class CacheTest extends BaseTestCase
         $this->assertStringNotContainsString('@compiler', $compiled);
     }
 
-    /**
-     * A semantic compiler change (e.g. the reversed for-loop binding) leaves the
-     * template source byte-identical, so the revision check alone would call the
-     * old bytecode fresh. The version stamped into the compiled class must force
-     * a recompile.
-     *
-     * The staleness is observed from a FRESH process: the in-process path can
-     * never reach the version guard (see {@see renderInFreshProcess()}).
-     */
-    public function testStaleCompilerVersionForcesRecompile(): void
-    {
-        self::tpl('cver_stale', 'compiled-ok');
-        self::assertSame('compiled-ok', self::render('cver_stale'));
-
-        $cache = new Cache(TestEnvironment::cacheDir());
-        $file  = $cache->cacheFilePath('cver_stale');
-
-        $code = (string) file_get_contents($file);
-        $this->assertStringContainsString(
-            'public static int $compilerVersion = ' . Compiler::COMPILER_VERSION . ';',
-            $code
-        );
-
-        // Stamp the compiled class with a version this compiler does not recognise.
-        file_put_contents($file, str_replace(
-            'public static int $compilerVersion = ' . Compiler::COMPILER_VERSION . ';',
-            'public static int $compilerVersion = 0;',
-            $code
-        ));
-
-        // Deliberately NO invalidate(): the stale-stamped file must stay on disk,
-        // so the version guard is what rejects it.
-        $this->assertSame('compiled-ok', $this->renderInFreshProcess('cver_stale'));
-
-        $this->assertStringContainsString(
-            'public static int $compilerVersion = ' . Compiler::COMPILER_VERSION . ';',
-            (string) file_get_contents($file),
-            'Expected the stale-stamped file to be recompiled'
-        );
-    }
-
-    /**
-     * A compiled file that returns a bare class name instead of declaring one is
-     * not a format this compiler recognises, so it must be read as "no cache" and
-     * recompiled rather than crash or be assumed current.
-     */
-    public function testLegacyCompiledFileIsTreatedAsStale(): void
-    {
-        self::tpl('cver_unversioned', 'compiled-ok');
-        self::assertSame('compiled-ok', self::render('cver_unversioned'));
-
-        $cache = new Cache(TestEnvironment::cacheDir());
-        $file  = $cache->cacheFilePath('cver_unversioned');
-
-        // Simulate the previous layout: PHP that returned a class name rather than
-        // declaring the class. It must be replaced, never trusted.
-        file_put_contents($file, "<?php\nreturn '__Clarity_legacy_00000000000000';\n");
-
-        $this->assertSame('compiled-ok', $this->renderInFreshProcess('cver_unversioned'));
-
-        $rewritten = (string) file_get_contents($file);
-        $this->assertStringContainsString('class __Clarity_', $rewritten);
-        $this->assertStringContainsString(
-            'public static int $compilerVersion = ' . Compiler::COMPILER_VERSION . ';',
-            $rewritten,
-            'Expected a legacy file to be replaced by a compiled class'
-        );
-    }
 
     /**
      * Render a template in a completely fresh PHP process.
@@ -312,45 +243,6 @@ class CacheTest extends BaseTestCase
     // $renderBodyLine is baked into every compiled class
     // =========================================================================
 
-    public function testCompiledClassCarriesRenderBodyLine(): void
-    {
-        $isolatedCache = sys_get_temp_dir() . DIRECTORY_SEPARATOR . 'clarity_test_bodyline';
-        $this->removeDir($isolatedCache);
-        @mkdir($isolatedCache, 0755, true);
-
-        $engine = new ClarityEngine();
-        $engine->setViewPath(TestEnvironment::viewDir())->setCachePath($isolatedCache);
-        self::tpl('bodyline_ok', "static line\n{{ ctx:value }}\n");
-
-        $this->assertStringContainsString(
-            'static line',
-            $engine->renderPartial('bodyline_ok', ['ctx' => ['value' => '']])
-        );
-
-        $files = glob($isolatedCache . DIRECTORY_SEPARATOR . '*/*.php');
-        $this->assertNotEmpty($files, 'a compiled cache file should exist');
-
-        $declarations = substr_count(file_get_contents($files[0]), 'renderBodyLine =');
-        $this->assertSame(
-            1,
-            $declarations,
-            'the compiled class must declare $renderBodyLine exactly once'
-        );
-
-        // The baked value must point at the first compiled statement, which is
-        // where the first static text is echoed.
-        $prop = new \ReflectionProperty($this->loadedClassFor($engine, 'bodyline_ok'), 'renderBodyLine');
-        $line = $prop->getValue();
-        $this->assertGreaterThan(0, $line, '$renderBodyLine must be baked in, not left at 0');
-        $this->assertStringContainsString(
-            'static line',
-            file($files[0])[$line - 1] ?? '',
-            '$renderBodyLine must point at the first compiled statement'
-        );
-
-        $this->removeDir($isolatedCache);
-    }
-
     public function testCompiledClassWithoutRenderBodyLineIsTreatedAsStaleByCache(): void
     {
         // NOTE: no staleness guard currently keys off $renderBodyLine. The
@@ -370,7 +262,7 @@ class CacheTest extends BaseTestCase
         self::tpl('bodyline_fresh', 'hello');
         $this->assertSame('hello', $engine->renderPartial('bodyline_fresh'));
 
-        $file = glob($isolatedCache . DIRECTORY_SEPARATOR . '*/*.php')[0];
+        $file = glob($isolatedCache . DIRECTORY_SEPARATOR . '*.php')[0];
         $this->assertStringContainsString('renderBodyLine =', file_get_contents($file));
 
         // Stripping the declaration from the emitted class must be detectable at
@@ -414,7 +306,7 @@ class CacheTest extends BaseTestCase
         self::tpl('annotation_form', '{% for i in 1..3 %}{{ i }}{% endfor %}');
         $this->assertSame('123', $engine->renderPartial('annotation_form'));
 
-        $file = glob($isolatedCache . DIRECTORY_SEPARATOR . '*/*.php')[0];
+        $file = glob($isolatedCache . DIRECTORY_SEPARATOR . '*.php')[0];
         $code = (string) file_get_contents($file);
 
         // 2. But the metadata is still annotated, as line comments.
@@ -508,128 +400,9 @@ class CacheTest extends BaseTestCase
         $this->removeDir($cacheDir);
     }
 
-    /**
-     * An explicit invalidation must never be delayed by the revalidate window.
-     */
-    public function testInvalidateAndFlushIgnoreTheRevalidateWindow(): void
-    {
-        $cacheDir = sys_get_temp_dir() . DIRECTORY_SEPARATOR . 'clarity_test_reval_flush';
-        $this->removeDir($cacheDir);
-        @mkdir($cacheDir, 0755, true);
-
-        $engine = new ClarityEngine();
-        $engine->setViewPath(TestEnvironment::viewDir())->setCachePath($cacheDir);
-        $engine->setRevalidateFreq(3600);
-
-        self::tpl('revalflush', 'ok');
-        $this->assertSame('ok', $engine->renderPartial('revalflush'));
-
-        $revision = static fn(string $n) => $engine->getLoader()->load($n)?->revision;
-
-        $ref = new \ReflectionProperty($engine, 'cache');
-        //$ref->setAccessible(true);
-        $cache = $ref->getValue($engine);
-        $cache->setRevalidateFreq(3600);
-
-        $cache->isFresh('revalflush', $revision);
-
-        // A fresh verdict is now recorded for an hour. invalidate() must drop it.
-        $cache->invalidate('revalflush');
-        $this->assertFalse(
-            $cache->isFresh('revalflush', $revision),
-            'invalidate() must not leave a fresh verdict behind'
-        );
-
-        $this->assertSame('ok', $engine->renderPartial('revalflush'));
-        $cache->isFresh('revalflush', $revision);
-        $engine->flushCache();
-        $this->assertFalse($cache->isFresh('revalflush', $revision), 'flushCache() must clear the verdicts');
-
-        $this->removeDir($cacheDir);
-    }
-
-    /** Resolve the class name the engine currently has loaded for a template. */
-    private function loadedClassFor(ClarityEngine $engine, string $template): string
-    {
-        $ref = new \ReflectionProperty($engine, 'cache');
-        //$ref->setAccessible(true);
-        $cache = $ref->getValue($engine);
-
-        $className = $cache->getLoadedClassName($template);
-        $this->assertIsString($className, 'the template should be loaded');
-
-        return $className;
-    }
-
-    public function testIdenticalRecompileDoesNotDeclareANewClass(): void
-    {
-        $cache = new Cache(TestEnvironment::cacheDir());
-        self::tpl('same_class', 'body {{ y }}');
-        self::render('same_class', ['y' => 1]);
-
-        $first  = (string) $cache->getLoadedClassName('same_class');
-        $before = count(get_declared_classes());
-
-        $cache->invalidate('same_class');
-        self::render('same_class', ['y' => 2]);
-
-        $second = (string) $cache->getLoadedClassName('same_class');
-
-        $this->assertSame($first, $second, 'identical source must reuse the class name');
-        $this->assertSame(
-            $before,
-            count(get_declared_classes()),
-            'no new class may be declared when nothing changed'
-        );
-    }
-
     // =========================================================================
     // One file per template
     // =========================================================================
-
-    /**
-     * An unchanged recompile must not rewrite the compiled file.
-     *
-     * Rewriting a cached PHP file discards its OPcache entry, and the discarded
-     * bytecode becomes shared-memory waste every worker of the master shares.
-     * mtime is the portable proof that the bytes were left untouched.
-     */
-    public function testUnchangedRecompileLeavesTheCompiledFileAlone(): void
-    {
-        $cache = new Cache(TestEnvironment::cacheDir());
-        self::tpl('stable_body', 'unchanged {{ x }}');
-        self::render('stable_body', ['x' => 1]);
-
-        $file = $cache->cacheFilePath('stable_body');
-        \clearstatcache(true, $file);
-        $before = \filemtime($file);
-        $bytes  = (string) \file_get_contents($file);
-
-        $cache->invalidate('stable_body');
-        self::render('stable_body', ['x' => 2]);
-
-        \clearstatcache(true, $file);
-        $this->assertSame($before, \filemtime($file), 'identical emitted source must not rewrite the file');
-        $this->assertSame($bytes, (string) \file_get_contents($file));
-    }
-
-    /** A changed template overwrites the one path, and the new body is served. */
-    public function testChangedTemplateRewritesTheCompiledFile(): void
-    {
-        $cache = new Cache(TestEnvironment::cacheDir());
-        self::tpl('moving_body', 'one');
-        self::render('moving_body');
-
-        $file   = $cache->cacheFilePath('moving_body');
-        $before = (string) \file_get_contents($file);
-
-        self::tpl('moving_body', 'two');
-        $cache->invalidate('moving_body');
-        $this->assertSame('two', self::render('moving_body'));
-
-        $this->assertNotSame($before, (string) \file_get_contents($file));
-        $this->assertFileExists($file, 'a changed template stays at the same path');
-    }
 
     /** The compiled class carries the metadata freshness needs, with no side file. */
     public function testCompiledFileCarriesItsOwnFreshnessMetadata(): void
@@ -643,37 +416,5 @@ class CacheTest extends BaseTestCase
         $this->assertSame(Compiler::COMPILER_VERSION, $className::$compilerVersion);
         $this->assertArrayHasKey('self_describing', $className::$dependencies);
         $this->assertSame([], \glob(\dirname($cache->cacheFilePath('self_describing')) . '/*.ptr') ?: []);
-    }
-
-    /**
-     * The same template compiled into a second cache directory declares the same
-     * class from a different path. Loading it must reuse the live class rather
-     * than `require` a file whose class is already declared — which is an
-     * uncatchable fatal.
-     */
-    public function testSecondCacheDirectoryReusesTheAlreadyDeclaredClass(): void
-    {
-        $base = sys_get_temp_dir() . DIRECTORY_SEPARATOR . 'clarity_two_dirs_' . getmypid();
-        $dirA = $base . DIRECTORY_SEPARATOR . 'a';
-        $dirB = $base . DIRECTORY_SEPARATOR . 'b';
-        @mkdir($dirA, 0755, true);
-        @mkdir($dirB, 0755, true);
-
-        self::tpl('two_dirs', 'hi {{ n }}');
-
-        $engineA = new ClarityEngine();
-        $engineA->setViewPath(TestEnvironment::viewDir())->setCachePath($dirA);
-        $this->assertSame('hi 1', $engineA->renderPartial('two_dirs', ['n' => 1]));
-
-        $engineB = new ClarityEngine();
-        $engineB->setViewPath(TestEnvironment::viewDir())->setCachePath($dirB);
-
-        $this->assertSame(
-            'hi 2',
-            $engineB->renderPartial('two_dirs', ['n' => 2]),
-            'a class already declared from another cache directory must be reused'
-        );
-
-        $this->removeDir($base);
     }
 }

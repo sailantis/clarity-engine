@@ -4,7 +4,7 @@ namespace Clarity\Engine;
 /**
  * Cache for compiled Clarity template classes.
  *
- * Each template has one compiled PHP file at `<bucket>/<hash>.php`, where the
+ * Each template has one compiled PHP file at `<path>/<hash>.php`, where the
  * hash is derived from its name ({@see templateHash()}). The class stores its
  * compiler version, policy digest, debug flag, and dependency revisions.
  *
@@ -181,7 +181,7 @@ class Cache
         $className = require $file;
 
         self::$classNames[$templateName] = $className;
-        self::$files[$templateName]      = $file;
+        self::$files[$templateName] = $file;
 
         return $className;
     }
@@ -215,7 +215,7 @@ class Cache
         require $file;
 
         self::$classNames[$templateName] = $className;
-        self::$files[$templateName]      = $file;
+        self::$files[$templateName] = $file;
         unset($this->freshCheckedAt[$templateName]);
 
         return $className;
@@ -307,6 +307,7 @@ class Cache
      */
     public function invalidate(string $templateName): void
     {
+        unset(self::$files[$templateName]);
         unset($this->freshCheckedAt[$templateName]);
 
         $file = $this->cacheFilePath($templateName);
@@ -329,8 +330,7 @@ class Cache
      */
     public function flush(): void
     {
-        self::$classNames     = [];
-        self::$files          = [];
+        self::$files = [];
         $this->freshCheckedAt = [];
 
         if (!is_dir($this->path)) {
@@ -339,7 +339,10 @@ class Cache
 
         $hasOpcache = \function_exists('opcache_invalidate');
         $iter       = new \RecursiveIteratorIterator(
-            new \RecursiveDirectoryIterator($this->path, \FilesystemIterator::SKIP_DOTS),
+            new \RecursiveDirectoryIterator(
+                $this->path,
+                \FilesystemIterator::SKIP_DOTS
+            ),
             \RecursiveIteratorIterator::CHILD_FIRST
         );
 

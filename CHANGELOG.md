@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- **Compiled templates use a flat cache layout.** Files are stored as `<hash>.php`
+  directly in `cachePath`, which is created on first write. `flushCache()` remains
+  recursive and removes bucket directories left by older releases.
+
 ## [0.7.0] - 2026-12-02
 
 Install with `composer require`. This **minor** release adds template syntax and
