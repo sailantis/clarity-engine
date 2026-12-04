@@ -171,13 +171,14 @@ trait CompilerCoreTrait
         // be written.  The name is not part of its own input: the placeholder
         // stands in for it while hashing, which is why the placeholder does not
         // appear in the digests of finished templates.
+        $contentDigest = \hash('xxh3', $code);
         $className = \str_replace(
             self::CLASS_NAME_DIGEST_TOKEN,
-            self::contentDigest($code),
+            $contentDigest,
             $className
         );
 
-        $code = \str_replace(self::CLASS_NAME_DIGEST_TOKEN, self::contentDigest($code), $code);
+        $code = \str_replace(self::CLASS_NAME_DIGEST_TOKEN, $contentDigest, $code);
 
         return new CompiledTemplate(
             className: $className,
@@ -188,19 +189,6 @@ trait CompilerCoreTrait
             renderBodyLine: $renderBodyLine,
             sourcePaths: $this->sourcePaths,
         );
-    }
-
-    /**
-     * Digest of the emitted source, as used in the generated class name.
-     *
-     * Taken over the code WITH the placeholder still in place, so the value does
-     * not depend on itself. Stable for a given (template, policy, compiler)
-     * triple, which is what allows an unchanged recompile to reuse the file it
-     * already wrote instead of declaring a new class.
-     */
-    private static function contentDigest(string $code): string
-    {
-        return \hash('xxh3', $code);
     }
 
     /**

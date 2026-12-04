@@ -128,7 +128,7 @@ final class GoldenCorpusRunner
     public static function normalize(string $code): string
     {
         $code = (string) \preg_replace(
-            '/__Clarity_[0-9a-f]{32}_[0-9a-f]+/',
+            '/__Clarity_[0-9a-f]{16}_[0-9a-f]+/',
             '__Clarity_TPL_DIGEST',
             $code
         );

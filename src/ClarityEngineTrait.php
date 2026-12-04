@@ -612,10 +612,19 @@ trait ClarityEngineTrait
      * Set the directory where compiled templates should be cached.
      *
      * @param string $path Absolute path to the cache directory.
+     * @param bool $validate Whether to validate the path exists and is writable.
      * @return static
      */
-    public function setCachePath(string $path): static
+    public function setCachePath(string $path, bool $validate = true): static
     {
+        if ($validate) {
+            if (!\is_dir($path) && !@\mkdir($path, 0755, true) && !\is_dir($path)) {
+                throw new \RuntimeException("Unable to create Clarity cache directory: {$path}");
+            }
+            if (!\is_writable($path)) {
+                throw new \RuntimeException("Clarity cache directory is not writable: {$path}");
+            }
+        }
         $this->cache->setPath($path);
         return $this;
     }
@@ -1215,7 +1224,7 @@ trait ClarityEngineTrait
             [$tplFile, $tplLine, $tplPath] = $this->resolveTemplateLine($templateName, $errline);
             $tplFile = $tplFile ?? $templateName;
 
-            // ── Absence diagnostics ───────────────────────────────────────────
+            // ── Absence diagnostics ──────────────────────────────────────────
             //
             // A read that names something the data does not have is an ABSENCE, and
             // PHP reports it as a warning while yielding null. Under the default

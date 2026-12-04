@@ -14,13 +14,13 @@ namespace Clarity\Engine;
 class Cache
 {
     /**
-     * Return the 32-character `xxh128` digest used in cache paths.
+     * Return the 16-character `xxh3` digest used in cache paths.
      *
      * This stable hash is for cache naming, not collision resistance.
      */
     public static function templateHash(string $templateName): string
     {
-        return \hash('xxh128', $templateName);
+        return \hash('xxh3', $templateName);
     }
 
     private string $path;
@@ -54,14 +54,6 @@ class Cache
      */
     private static array $files = [];
 
-    /**
-     * Class declared by each cache file. Kept for the process lifetime because
-     * declared classes remain loaded after other registries are cleared.
-     *
-     * @var array<string, string>
-     */
-    private static array $classByFile = [];
-
     public function __construct(string $path = '')
     {
         $this->path = $path !== ''
@@ -75,8 +67,6 @@ class Cache
     public function setPath(string $path): static
     {
         $this->path           = \rtrim($path, '/\\');
-        self::$classNames     = [];
-        self::$files          = [];
         $this->freshCheckedAt = [];
 
         return $this;
@@ -188,78 +178,12 @@ class Cache
             return null;
         }
 
-        // Resolve the class before requiring the file: the same class may already
-        // be declared from another cache directory, making a second require fatal.
-        // Check the path registry first, then inspect already-declared classes.
-        $className = self::$classByFile[self::normalisePath($file)] ?? null;
-        $className ??= self::declaredClassIn($file);
-
-        if ($className === null) {
-            // The file returns its newly declared class name.
-            $className = require $file;
-
-            // Older cache files may return a name without declaring the class.
-            if (!\is_string($className) || $className === '' || !\class_exists($className, false)) {
-                return null;
-            }
-        }
-
-        self::$classByFile[self::normalisePath($file)] = $className;
+        $className = require $file;
 
         self::$classNames[$templateName] = $className;
         self::$files[$templateName]      = $file;
 
         return $className;
-    }
-
-    /**
-     * Normalize a path for use as a registry key.
-     *
-     * Use `realpath()` when possible; otherwise normalize the path string.
-     */
-    private static function normalisePath(string $path): string
-    {
-        $real = \realpath($path);
-
-        return $real === false
-            ? \str_replace('\\', '/', $path)
-            : \str_replace('\\', '/', $real);
-    }
-
-    /**
-     * Return the class declared by this file if it is already loaded.
-     *
-     * First check the file's opening bytes, then use reflection as a fallback.
-     * The fallback matches the class to this exact file.
-     *
-     * @return class-string|null Null if this file's class is not loaded.
-     */
-    private static function declaredClassIn(string $file): ?string
-    {
-        $code = @\file_get_contents($file, false, null, 0, 512);
-
-        if (\is_string($code) && $code !== ''
-            && \preg_match('/^\s*<\?php\b.*?\bclass\s+([A-Za-z_][A-Za-z0-9_]*)/s', $code, $m) === 1
-            && \class_exists($m[1], false)
-        ) {
-            return $m[1];
-        }
-
-        $target = self::normalisePath($file);
-
-        foreach (\get_declared_classes() as $candidate) {
-            if (!\str_starts_with($candidate, '__Clarity_')) {
-                continue;
-            }
-
-            $origin = (new \ReflectionClass($candidate))->getFileName();
-
-            if (\is_string($origin) && self::normalisePath($origin) === $target) {
-                return $candidate;
-            }
-        }
-
-        return null;
     }
 
     /**
@@ -283,11 +207,12 @@ class Cache
         // class would cause a redeclaration error.
         $this->writeCodeFile($file, $code);
 
-        if (!\class_exists($className, false)) {
-            require $file;
+        if (\class_exists($className, false)) {
+            // The class is already loaded, no need to write or require the file.
+            return $className;
         }
 
-        self::$classByFile[self::normalisePath($file)] = $className;
+        require $file;
 
         self::$classNames[$templateName] = $className;
         self::$files[$templateName]      = $file;
@@ -308,13 +233,8 @@ class Cache
         \clearstatcache(true, $file);
 
         // Identical output needs no rewrite, which would discard the shared OPcache entry.
-        if (\is_file($file) && @\file_get_contents($file) === $code) {
+        if (@\is_file($file) && @\file_get_contents($file) === $code) {
             return;
-        }
-
-        $dir = \dirname($file);
-        if (!\is_dir($dir) && !@\mkdir($dir, 0755, true) && !\is_dir($dir)) {
-            throw new \RuntimeException("Unable to create Clarity cache directory: {$dir}");
         }
 
         $tmp = $file . '.tmp.' . \getmypid();
@@ -371,8 +291,7 @@ class Cache
     {
         $hash = self::templateHash($templateName);
 
-        return $this->path . \DIRECTORY_SEPARATOR . \substr($hash, 0, 2)
-            . \DIRECTORY_SEPARATOR . $hash . '.php';
+        return $this->path . \DIRECTORY_SEPARATOR . $hash . '.php';
     }
 
     /**
@@ -387,7 +306,7 @@ class Cache
         // Clear cached file metadata, which may be stale in a long-lived worker.
         \clearstatcache(true, $file);
 
-        if (\is_file($file)) {
+        if (@\is_file($file)) {
             if (\function_exists('opcache_invalidate')) {
                 @\opcache_invalidate($file, true);
             }
@@ -395,7 +314,6 @@ class Cache
             \clearstatcache(true, $file);
         }
 
-        unset(self::$classNames[$templateName], self::$files[$templateName]);
     }
 
     /**
