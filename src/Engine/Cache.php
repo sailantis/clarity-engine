@@ -237,6 +237,14 @@ class Cache
             return;
         }
 
+        $path = \dirname($file);
+        if (!\is_dir($path) && !@\mkdir($path, 0755, true) && !\is_dir($path)) {
+            throw new \RuntimeException("Unable to create Clarity cache directory: {$path}");
+        }
+        if (!\is_writable($path)) {
+            throw new \RuntimeException("Clarity cache directory is not writable: {$path}");
+        }
+
         $tmp = $file . '.tmp.' . \getmypid();
         if (@\file_put_contents($tmp, $code, \LOCK_EX) === false) {
             @\unlink($tmp);
