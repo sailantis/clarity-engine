@@ -325,7 +325,7 @@ class ModulesTest extends BaseTestCase
 
         // The emitted closure is an arrow function, not a `static` one, so it
         // inherits `$this` at call time.
-        $compiled = $this->compiledSource('svc_this_ref');
+        $compiled = $this->compiledSourceFrom($engine, 'svc_this_ref');
         $this->assertStringContainsString('fn(mixed $__c_val): mixed =>', $compiled);
         $this->assertStringNotContainsString('static fn(', $compiled);
     }
@@ -352,7 +352,7 @@ class ModulesTest extends BaseTestCase
 
         $this->assertSame('a!,b!', $engine->renderPartial('svc_this_lambda', ['items' => ['a', 'b']]));
 
-        $compiled = $this->compiledSource('svc_this_lambda');
+        $compiled = $this->compiledSourceFrom($engine, 'svc_this_lambda');
         $this->assertStringContainsString('fn(mixed $x): mixed =>', $compiled);
         $this->assertStringNotContainsString('static function(', $compiled);
     }

@@ -959,7 +959,7 @@ trait ClarityEngineTrait
                 // because a policy is rebuilt on every boot: identity would
                 // report a change on every request.  The digest is what makes it
                 // safe to change an allowlist without bumping
-                // COMPILER_VERSION.
+                // CompilerVersion::CURRENT.
                 $compiledDebug  = $className::$debugCompiled ?? false;
                 $compiledDigest = $className::$policyDigest ?? '';
                 if ($compiledDebug !== $this->debugMode || $compiledDigest !== $this->getPolicy()->digest()) {

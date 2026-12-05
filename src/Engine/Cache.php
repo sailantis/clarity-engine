@@ -45,14 +45,14 @@ class Cache
      *
      * @var array<string, string>
      */
-    private static array $classNames = [];
+    private array $classNames = [];
 
     /**
      * Compiled file loaded for each template in this process.
      *
      * @var array<string, string>
      */
-    private static array $files = [];
+    private array $files = [];
 
     public function __construct(string $path = '')
     {
@@ -67,6 +67,8 @@ class Cache
     public function setPath(string $path): static
     {
         $this->path           = \rtrim($path, '/\\');
+        $this->classNames     = [];
+        $this->files          = [];
         $this->freshCheckedAt = [];
 
         return $this;
@@ -171,8 +173,8 @@ class Cache
      */
     public function load(string $templateName): ?string
     {
-        if (isset(self::$classNames[$templateName])) {
-            return self::$classNames[$templateName];
+        if (isset($this->classNames[$templateName])) {
+            return $this->classNames[$templateName];
         }
 
         $file = $this->cacheFilePath($templateName);
@@ -184,8 +186,8 @@ class Cache
 
         $className = require $file;
 
-        self::$classNames[$templateName] = $className;
-        self::$files[$templateName] = $file;
+        $this->classNames[$templateName] = $className;
+        $this->files[$templateName]      = $file;
 
         return $className;
     }
@@ -218,8 +220,8 @@ class Cache
 
         require $file;
 
-        self::$classNames[$templateName] = $className;
-        self::$files[$templateName] = $file;
+        $this->classNames[$templateName] = $className;
+        $this->files[$templateName] = $file;
         unset($this->freshCheckedAt[$templateName]);
 
         return $className;
@@ -327,8 +329,6 @@ class Cache
 
     /**
      * Return the cache file path for a template.
-     *
-     * The first two hash characters select one of up to 256 subdirectories.
      */
     public function cacheFilePath(string $templateName): string
     {
@@ -342,7 +342,7 @@ class Cache
      */
     public function invalidate(string $templateName): void
     {
-        unset(self::$files[$templateName]);
+        unset($this->files[$templateName]);
         unset($this->freshCheckedAt[$templateName]);
 
         $file = $this->cacheFilePath($templateName);
@@ -365,7 +365,7 @@ class Cache
      */
     public function flush(): void
     {
-        self::$files = [];
+        $this->files = [];
         $this->freshCheckedAt = [];
 
         if (!is_dir($this->path)) {
@@ -402,7 +402,7 @@ class Cache
      */
     public function getLoadedClassName(string $templateName): ?string
     {
-        return self::$classNames[$templateName] ?? null;
+        return $this->classNames[$templateName] ?? null;
     }
 
     /**
@@ -412,7 +412,7 @@ class Cache
      */
     public function getLoadedCodeFile(string $templateName): ?string
     {
-        return self::$files[$templateName] ?? null;
+        return $this->files[$templateName] ?? null;
     }
 
     /**
@@ -425,8 +425,8 @@ class Cache
      */
     private function loadedClassName(string $templateName): ?string
     {
-        if (isset(self::$classNames[$templateName])) {
-            return self::$classNames[$templateName];
+        if (isset($this->classNames[$templateName])) {
+            return $this->classNames[$templateName];
         }
 
         return $this->load($templateName);

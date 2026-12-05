@@ -9,7 +9,7 @@ use Clarity\Tests\TestClarityEngine;
 /**
  * The policy object itself: presets, rules, allowlists, digests.
  *
- * These are pure-object tests — nothing is compiled — because the properties
+ * These are pure-object tests â€” nothing is compiled â€” because the properties
  * that matter here are ones the compiler depends on and cannot repair: that two
  * allowlists in a different order fingerprint the same, that a change to any
  * single entry fingerprints differently, and that a round trip through config
@@ -28,7 +28,7 @@ class PolicyTest extends BaseTestCase
         // nothing (see the Policy docblock); `strictTypes` and `strictVariables` are
         // on because a mistake reported is better than a mistake hidden, and
         // neither grants a construct; `escapeHtml` is on because a sandboxed
-        // template must never emit unescaped data. Compared order-insensitively —
+        // template must never emit unescaped data. Compared order-insensitively â€”
         // the preset's insertion order is not part of the contract.
         $rules = Policy::restricted()->rules();
 
@@ -76,7 +76,7 @@ class PolicyTest extends BaseTestCase
 
         // And what it keeps despite that: `strictTypes` grants no construct and
         // names no class, so it is not one of the two things this preset
-        // withholds — a trusted template is held to the types it declares.
+        // withholds â€” a trusted template is held to the types it declares.
         $this->assertTrue($policy->allows('strictTypes'));
     }
 
@@ -187,7 +187,7 @@ class PolicyTest extends BaseTestCase
     {
         // `denyFunctions()` is a NARROWING grant: it removes names from what is
         // reachable, so it cannot be the thing that makes PHP reachable. A
-        // sandbox plus a deny list is still a sandbox — otherwise the API would
+        // sandbox plus a deny list is still a sandbox â€” otherwise the API would
         // read as if denying a function granted every other one.
         $policy = Policy::restricted()->denyFunctions('exec', 'system');
 
@@ -333,8 +333,8 @@ class PolicyTest extends BaseTestCase
      * every template load, so it is asked for once per template per request and
      * building it (a canonical string over every rule and allowlist plus an
      * FNV-1a pass) is measurable next to the render it precedes. It is safe to
-     * cache only because a policy can change in exactly one way — through its
-     * own fluent mutators — so this asserts each of them invalidates the memo.
+     * cache only because a policy can change in exactly one way â€” through its
+     * own fluent mutators â€” so this asserts each of them invalidates the memo.
      * A missed one would serve stale compiled templates indefinitely, which is
      * the worst possible failure for this cache.
      */
@@ -395,7 +395,7 @@ class PolicyTest extends BaseTestCase
     public function testAnAllowlistOrADenialMakesAPolicyNotUnrestricted(): void
     {
         // `isUnrestricted()` means "the engine's old PHP mode exactly", so a
-        // policy that narrows anything — a function list, or a single denial —
+        // policy that narrows anything â€” a function list, or a single denial â€”
         // is not it, even though every rule is on.
         $this->assertFalse(Policy::unrestricted()->allowFunctions('count')->isUnrestricted());
         $this->assertFalse(Policy::unrestricted()->denyFunctions('exec')->isUnrestricted());
@@ -413,7 +413,7 @@ class PolicyTest extends BaseTestCase
     {
         // On everywhere, including the sandbox. Not because it constrains what a
         // template can reach, but because the alternative to a type error is a
-        // silent coercion — so "unconfigured" and "sandboxed" both mean strict.
+        // silent coercion â€” so "unconfigured" and "sandboxed" both mean strict.
         $this->assertTrue(Policy::restricted()->strictTypes());
         $this->assertTrue(Policy::default()->strictTypes());
 
@@ -426,7 +426,7 @@ class PolicyTest extends BaseTestCase
         // A strict template still reaches no PHP: the declaration changes the
         // contract at a call boundary, not what a template can name. If it
         // counted as reaching PHP, the sandbox would report itself as a sandbox
-        // escape — because the sandbox is now strict by construction.
+        // escape â€” because the sandbox is now strict by construction.
         $this->assertTrue(Policy::restricted()->strictTypes());
         $this->assertFalse(Policy::restricted()->allowsPhp());
         $this->assertTrue(Policy::restricted()->isSandboxed());
@@ -466,10 +466,10 @@ class PolicyTest extends BaseTestCase
     {
         // The cache keys on template SOURCE, so without the digest a policy change
         // would be served the class compiled under the old policy.  An allowlist
-        // change is the case a `COMPILER_VERSION` bump cannot express.
+        // change is the case a `CompilerVersion::CURRENT` bump cannot express.
         //
         // An unregistered filter name resolves to a PHP function of that name, so
-        // `allowFunctions()` — which turns the `phpFunctions` rule on as it grants —
+        // `allowFunctions()` â€” which turns the `phpFunctions` rule on as it grants â€”
         // is what makes a bare `strrev` reachable at all.
         self::tpl('policy_allow', "{{ 'abc' |> strrev }}");
 
@@ -478,7 +478,7 @@ class PolicyTest extends BaseTestCase
         );
         $this->assertSame('cba', $restricted->renderPartial('policy_allow'));
 
-        // Same cache directory, same template, a policy that no longer allows it —
+        // Same cache directory, same template, a policy that no longer allows it â€”
         // the rule stays, and the allowlist names `count` instead of
         // `strrev`. An empty allowlist would be WIDER (no restriction), which is
         // why the narrowing has to be another explicit list.
@@ -528,7 +528,6 @@ class PolicyTest extends BaseTestCase
     private static function loadedClassName(TestClarityEngine $engine, string $view): string
     {
         $prop = new \ReflectionProperty($engine, 'cache');
-        //$prop->setAccessible(true);
 
         /** @var \Clarity\Engine\Cache $cache */
         $cache = $prop->getValue($engine);

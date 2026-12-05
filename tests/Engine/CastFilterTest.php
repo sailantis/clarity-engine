@@ -8,7 +8,7 @@ use Clarity\Tests\TestClarityEngine;
 /**
  * The built-in cast filters: `{{ x |> int }}`, `{{ int(x) }}`.
  *
- * A cast is a TOTAL function — `(int) 'dsfd'` is 0 — and that is the property
+ * A cast is a TOTAL function â€” `(int) 'dsfd'` is 0 â€” and that is the property
  * being pinned here, not a wart. It is what makes a cast usable on a value whose
  * type is only known at render time.
  *
@@ -85,7 +85,7 @@ class CastFilterTest extends BaseTestCase
     }
 
     /**
-     * A cast is total. `(int) 'dsfd'` is 0 — no throw, no diagnostic — which is
+     * A cast is total. `(int) 'dsfd'` is 0 â€” no throw, no diagnostic â€” which is
      * exactly what makes it usable on input of unknown type.
      */
     public function testCastsAreTotalOnNonNumericInput(): void
@@ -122,7 +122,7 @@ class CastFilterTest extends BaseTestCase
     /**
      * The motivating case end to end. `round` takes an `int|float` and there is no
      * coercion across that boundary under `strictTypes`, so the cast is the way
-     * through — and the cast is what makes the conversion visible in the template.
+     * through â€” and the cast is what makes the conversion visible in the template.
      */
     public function testCastMakesANumericFilterWorkOnANumericString(): void
     {
@@ -155,8 +155,8 @@ class CastFilterTest extends BaseTestCase
 
     /**
      * A cast is a value operation, so the OUTPUT boundary still applies: the
-     * engine wraps output in `htmlspecialchars((string)(…))` regardless of the
-     * value's type. `strictTypes` keeps that cast deliberately — it is how a
+     * engine wraps output in `htmlspecialchars((string)(â€¦))` regardless of the
+     * value's type. `strictTypes` keeps that cast deliberately â€” it is how a
      * number is printed at all.
      */
     public function testTheOutputBoundaryStillEscapes(): void
@@ -188,7 +188,6 @@ class CastFilterTest extends BaseTestCase
         $registry = TestClarityEngine::withPolicy(Policy::default())->getRegistry();
 
         $callables = new \ReflectionProperty($registry, 'callables');
-        //$callables->setAccessible(true);
         $table = $callables->getValue($registry);
 
         foreach (['int', 'float', 'string', 'bool', 'array', 'object'] as $name) {

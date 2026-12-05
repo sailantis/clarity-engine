@@ -10,12 +10,12 @@ use Clarity\Tests\TestEnvironment;
  * optional forms, the dollar sigil, and container operations.
  *
  * These are the contract tests. Most of them assert a THROW as often as a value,
- * because "strict" means a wrong operator is an error rather than a silent null —
+ * because "strict" means a wrong operator is an error rather than a silent null â€”
  * and a silent null is the failure mode that looks like working code.
  *
  * The emitted-PHP assertions exist because the whole point of the change is that
  * a property read costs one property access. A future refactor could restore the
- * eager object→array conversion, render identical pages, and only show up as a
+ * eager objectâ†’array conversion, render identical pages, and only show up as a
  * benchmark regression; pinning the emitted code is what makes that visible.
  */
 class AccessSyntaxTest extends BaseTestCase
@@ -187,7 +187,7 @@ class AccessSyntaxTest extends BaseTestCase
     /**
      * `?->` is three characters, so a check that looks only at the character
      * after `?` never sees it. Without this, `{{ a?->b }}` emitted raw PHP
-     * nullsafe syntax — the same class of leak the sigil rule exists to prevent,
+     * nullsafe syntax â€” the same class of leak the sigil rule exists to prevent,
      * reachable through the OPTIONAL path instead of the plain one.
      */
     public function testOptionalArrowWithoutSigilIsACompileError(): void
@@ -280,7 +280,7 @@ class AccessSyntaxTest extends BaseTestCase
     }
 
     /**
-     * A mid-chain receiver may be PRESENT BUT NULL, which `?` tolerates — the
+     * A mid-chain receiver may be PRESENT BUT NULL, which `?` tolerates â€” the
      * absent case and the null case are the same for a nullsafe operator.
      */
     public function testOptionalChainIsComposable(): void
@@ -331,7 +331,7 @@ class AccessSyntaxTest extends BaseTestCase
      * test pins it so it cannot regress silently.
      *
      * The array guard is a ternary (`isset(R) ? R[k] : null`), and a branch is
-     * EVALUATED before an outer operator sees it — so `R?[k] ?? 'fb'` cannot
+     * EVALUATED before an outer operator sees it â€” so `R?[k] ?? 'fb'` cannot
      * suppress a missing key: the branch reads it and warns first. On the object
      * side the guard is the native `?->`, which composes with a following `??`,
      * so `R?->k ?? 'fb'` DOES work.
@@ -472,7 +472,7 @@ class AccessSyntaxTest extends BaseTestCase
     /**
      * A property-only template must emit NO container call. If someone later
      * "simplifies" by converting the whole scope in renderPartial(), the output
-     * would be identical and only a benchmark would notice — so the emitted code
+     * would be identical and only a benchmark would notice â€” so the emitted code
      * is pinned instead.
      */
     public function testPropertyOnlyTemplateEmitsNoContainerCall(): void
@@ -527,7 +527,6 @@ class AccessSyntaxTest extends BaseTestCase
     private function compiledBody(string $view): string
     {
         $cache = new \ReflectionProperty(TestEnvironment::engine(), 'cache');
-        //$cache->setAccessible(true);
         $className = $cache->getValue(TestEnvironment::engine())->getLoadedClassName($view);
         $this->assertIsString($className, 'the template must be compiled and loaded');
 
@@ -553,7 +552,7 @@ class AccessSyntaxTest extends BaseTestCase
      * This is what separates `user?.name` from `user.name ?? 'x'`: the former
      * tolerates a missing user but not a missing name; the latter tolerates
      * both. Getting it backwards makes every mistyped property read render
-     * empty instead of failing — the exact failure mode the strict design
+     * empty instead of failing â€” the exact failure mode the strict design
      * exists to prevent.
      */
     public function testOptionalAccessOnlyGuardsTheReceiver(): void
@@ -581,7 +580,7 @@ class AccessSyntaxTest extends BaseTestCase
 
     /**
      * A present-but-wrong receiver is NOT tolerated: the member read is strict.
-     * Same rule for an OBJECT receiver and an ARRAY receiver — otherwise `?`
+     * Same rule for an OBJECT receiver and an ARRAY receiver â€” otherwise `?`
      * would be a blanket "never report anything" switch.
      */
     public function testOptionalObjectAccessReportsAMissingProperty(): void

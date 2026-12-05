@@ -6,9 +6,9 @@ use Clarity\Tests\BaseTestCase;
 use Clarity\Tests\TestEnvironment;
 
 /**
- * `{% for %} … {% else %} … {% endfor %}` — the Twig "empty sequence" branch.
+ * `{% for %} â€¦ {% else %} â€¦ {% endfor %}` â€” the Twig "empty sequence" branch.
  *
- * PHP has no `for … else`, so the compiler emits the else branch as an `if`
+ * PHP has no `for â€¦ else`, so the compiler emits the else branch as an `if`
  * on a flag that the loop header sets on its first iteration.  Two properties
  * matter beyond the rendered output:
  *
@@ -80,7 +80,7 @@ class ForElseTest extends BaseTestCase
     {
         // The loop opens inside the if, so it has a HIGHER if-depth than the if.
         // An `{% else %}` at the if's depth must therefore close the if, not the
-        // loop — this is the case a naive "innermost construct" rule gets wrong.
+        // loop â€” this is the case a naive "innermost construct" rule gets wrong.
         self::tpl(
             'fe_for_in_if',
             '{% if flag %}{% for i in items %}{{ i }}{% endfor %}{% else %}noflag{% endif %}'
@@ -235,7 +235,6 @@ class ForElseTest extends BaseTestCase
     private function compiledBody(string $view): string
     {
         $cache = new \ReflectionProperty(TestEnvironment::engine(), 'cache');
-        //$cache->setAccessible(true);
         $className = $cache->getValue(TestEnvironment::engine())->getLoadedClassName($view);
         $this->assertIsString($className, 'the template must be compiled and loaded');
 

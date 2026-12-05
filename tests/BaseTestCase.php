@@ -56,10 +56,22 @@ abstract class BaseTestCase extends PHPUnitTestCase
      */
     protected function compiledSource(string $view): string
     {
-        $engine = TestEnvironment::engine();
-        $cache  = new \ReflectionProperty($engine, 'cache');
-        //$cache->setAccessible(true);
-        $className = $cache->getValue($engine)->getLoadedClassName($view);
+        return $this->compiledSourceFrom(TestEnvironment::engine(), $view);
+    }
+
+    /**
+     * Return a template's compiled PHP source from a given engine's own cache.
+     *
+     * The cache's per-template bookkeeping is per instance, so read it through the
+     * engine that did the compiling rather than through a new `Cache` on the same
+     * directory: two instances do not share what each has loaded.
+     */
+    protected function compiledSourceFrom(\Clarity\ClarityEngine $engine, string $view): string
+    {
+        $prop = new \ReflectionProperty($engine, 'cache');
+        $cache = $prop->getValue($engine);
+
+        $className = $cache->getLoadedClassName($view);
 
         $this->assertIsString($className, 'the template must be compiled and loaded');
 

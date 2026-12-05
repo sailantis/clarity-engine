@@ -57,7 +57,7 @@ class ControlFlowTest extends BaseTestCase
     }
 
     /**
-     * The two-variable form is (key, value) â€” Twig order. Reversing it must fail
+     * The two-variable form is (key, value) Ã¢â‚¬â€ Twig order. Reversing it must fail
      * loudly rather than silently swapping the bindings.
      */
     public function testForLoopTwoVariableOrderIsKeyThenValue(): void
@@ -597,7 +597,6 @@ class ControlFlowTest extends BaseTestCase
     private function compiledBody(string $view): string
     {
         $cache = new \ReflectionProperty(TestEnvironment::engine(), 'cache');
-        //$cache->setAccessible(true);
         $className = $cache->getValue(TestEnvironment::engine())->getLoadedClassName($view);
         $this->assertIsString($className, 'the template must be compiled and loaded');
 
@@ -942,7 +941,7 @@ class ControlFlowTest extends BaseTestCase
     public function testMacroDefaultCompilesAtTheCallSite(): void
     {
         // The default is spliced where the call is, so it reads the CALLER's
-        // scope â€” `fallback` is not visible at the definition.
+        // scope Ã¢â‚¬â€ `fallback` is not visible at the definition.
         self::tpl(
             'macro_default_caller_scope',
             '{% macro pick(value = fallback) %}{{ value }}{% endmacro %}{% call pick() %}'
@@ -985,7 +984,7 @@ class ControlFlowTest extends BaseTestCase
     public function testMacroDefaultMayReferenceAnEarlierParameter(): void
     {
         // Parameters are bound in order, so `b`'s default sees the already-bound
-        // `a` â€” the same way a body reference would.
+        // `a` Ã¢â‚¬â€ the same way a body reference would.
         self::tpl(
             'macro_default_earlier_param',
             '{% macro m(a, b = a ~ "!") %}{{ a }}{{ b }}{% endmacro %}{% call m("hi") %}'

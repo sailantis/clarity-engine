@@ -15,7 +15,7 @@ final class CompilerVersion
      * Bump when compiler changes alter emitted PHP independently of policy.
      * Policy changes are tracked by the compiled class's policy digest.
      */
-    public const CURRENT = 36;
+    public const CURRENT = 37;
 
     private function __construct()
     {

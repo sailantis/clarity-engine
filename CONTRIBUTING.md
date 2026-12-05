@@ -47,9 +47,8 @@ rm -rf /tmp/clarity_test_cache_static
 ```
 
 The per-template cache is invalidated by template source changes and by
-`Compiler::COMPILER_VERSION`. Editing engine source alone does not invalidate an
-already-compiled template, so bump `COMPILER_VERSION` when you change emitted
-semantics.
+`Engine\CompilerVersion::CURRENT`. Editing engine source alone does not invalidate an
+already-compiled template, so bump `CURRENT` when you change emitted semantics.
 
 ## Code style
 
@@ -92,9 +91,14 @@ Compiler (`src/Engine/Compiler/`):
 | `CodeBuilderTrait`      | final class wrapper + text/context helpers                            |
 
 Traits share the facade's `$this`. Keep public constants (`Tokenizer::TEXT`,
-`Compiler::COMPILER_VERSION`, …) on the facade and reference them in traits as
+`Compiler::INTERNAL_PREFIX`, …) on the facade and reference them in traits as
 `self::CONST`; declare trait-local constants in the trait that uses them. Trait
 constants require **PHP 8.2**, which sets the engine's minimum version.
+
+`Engine\CompilerVersion` is deliberately a tiny class of its own rather than a
+constant on `Compiler`: the cache reads the version on every warm request, and
+naming `Compiler` there would load the compiler and all its traits just to compare
+an integer.
 
 ### Where the rule checks live
 
@@ -109,7 +113,7 @@ When adding a check:
 - Name the required rule in the error message, for example:
   `… is not allowed by this policy. Grant the 'X' rule to allow it.`
 - If the check decides **emitted code**, the policy digest already covers it — do
-  **not** bump `COMPILER_VERSION` for a policy change, and do bump it for a
+  **not** bump `CompilerVersion::CURRENT` for a policy change, and do bump it for a
   grammar change.
 - Add a `PolicyRuleTest` case that grants the new rule alone and
   confirms related rules remain refused. Enabling every rule would

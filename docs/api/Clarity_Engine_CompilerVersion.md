@@ -10,7 +10,7 @@ loading the full compiler class and its traits.
 
 ## Public Constants
 
-- **CURRENT** = `36`
+- **CURRENT** = `37`
 
 
 

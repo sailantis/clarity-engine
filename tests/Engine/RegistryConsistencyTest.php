@@ -9,10 +9,10 @@ use Clarity\Tests\BaseTestCase;
  * Structural invariants tying the three places a filter/function name can be
  * declared together:
  *
- *   1. `Registry::$inlineDefinitions` — codegen records (`php`, params, …)
- *   2. `Registry::$filters`       — the pipeable set (runtime-backed filters)
- *   3. `Registry::$callables`     — the runtime `$__c_fn` table
- *   4. `.phpstorm.meta.php`       — what the editor autocompletes
+ *   1. `Registry::$inlineDefinitions` â€” codegen records (`php`, params, â€¦)
+ *   2. `Registry::$filters`       â€” the pipeable set (runtime-backed filters)
+ *   3. `Registry::$callables`     â€” the runtime `$__c_fn` table
+ *   4. `.phpstorm.meta.php`       â€” what the editor autocompletes
  *
  * Each of those can drift from the others, and the drift is INVISIBLE to a
  * render-and-assert test because it is not a behaviour, it is a contradiction:
@@ -35,8 +35,8 @@ class RegistryConsistencyTest extends BaseTestCase
      * Filters the COMPILER intercepts before the registry is ever consulted.
      *
      * They are legitimately absent from `$inlineDefinitions` while still being
-     * declared in the meta file, so the "meta ⊆ engine" check has to allow them.
-     * `raw` only turns off auto-escaping for one output expression — it has no
+     * declared in the meta file, so the "meta âŠ† engine" check has to allow them.
+     * `raw` only turns off auto-escaping for one output expression â€” it has no
      * callable and never reaches the runtime table.
      *
      * Keep this list as short as possible: every entry here is a hole in the
@@ -61,7 +61,6 @@ class RegistryConsistencyTest extends BaseTestCase
         $engine->addModule(new \Clarity\Localization\IntlFormatModule());
 
         $prop = new \ReflectionProperty($engine, 'registry');
-        //$prop->setAccessible(true);
 
         return $prop->getValue($engine);
     }
@@ -74,16 +73,15 @@ class RegistryConsistencyTest extends BaseTestCase
     private function readPrivate(Registry $registry, string $property): array
     {
         $prop = new \ReflectionProperty($registry, $property);
-        //$prop->setAccessible(true);
 
         return $prop->getValue($registry);
     }
 
     /**
-     * Parse the `override(\Clarity::TYPE(0), map([ … ]))` blocks of the meta file.
+     * Parse the `override(\Clarity::TYPE(0), map([ â€¦ ]))` blocks of the meta file.
      *
      * @return array{filter: array<string, int>, function: array<string, int>, directive: array<string, int>}
-     *         type → (declared name → occurrence count)
+     *         type â†’ (declared name â†’ occurrence count)
      */
     private function metaDeclarations(): array
     {
@@ -119,7 +117,7 @@ class RegistryConsistencyTest extends BaseTestCase
 
             $block = \substr($source, $start, $end - $start);
             // Top-level keys are indented exactly 8 spaces; nested keys (params,
-            // return, description, …) sit deeper and are ignored.
+            // return, description, â€¦) sit deeper and are ignored.
             preg_match_all("/^        '([A-Za-z_][A-Za-z0-9_]*)'\s*=>/m", $block, $keys);
 
             foreach ($keys[1] as $key) {
@@ -154,7 +152,7 @@ class RegistryConsistencyTest extends BaseTestCase
 
     public function testInlineTemplatesAlwaysCarryCodegen(): void
     {
-        // Every record in the inline table must have a `php` template — that is
+        // Every record in the inline table must have a `php` template â€” that is
         // the entire reason for the table's existence. A record without one is
         // inert and would make hasInlineFilter()/getInlineFilter() disagree.
         $registry = $this->fullRegistry();
@@ -353,7 +351,7 @@ class RegistryConsistencyTest extends BaseTestCase
         $filters  = $this->readPrivate($registry, 'filters');
 
         // `len` is runtime-backed (it is not inline), so it must be declared
-        // pipeable in its own right — a shared callable is not enough.
+        // pipeable in its own right â€” a shared callable is not enough.
         $this->assertArrayHasKey('len', $filters);
         $this->assertTrue($registry->hasFilter('len'));
         $this->assertTrue($registry->hasFilter('format'));

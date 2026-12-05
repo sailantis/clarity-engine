@@ -37,7 +37,7 @@ class SecurityErrorMappingTest extends BaseTestCase
      * the rendered page instead of aborting the render.
      *
      * A non-throwing previous handler is installed first, because that is what a
-     * production application provides — and because PHPUnit's own handler converts
+     * production application provides â€” and because PHPUnit's own handler converts
      * the warning to an exception, which would make this test pass whether or not
      * the mapping works.
      */
@@ -207,7 +207,7 @@ class SecurityErrorMappingTest extends BaseTestCase
 
         // The filter itself must be REGISTERED, so the guard under test is the
         // one that compiles its ARGUMENTS. An unregistered filter is now
-        // rejected before its arguments are looked at — a separate guard, and
+        // rejected before its arguments are looked at â€” a separate guard, and
         // one that would otherwise let this test pass without exercising
         // argument validation at all.
         self::tpl('sec_filter_arg', "{{ name |> replace(system('id'), 'x') }}");
@@ -286,7 +286,7 @@ class SecurityErrorMappingTest extends BaseTestCase
             $this->fail('Expected ClarityException was not thrown');
         } catch (ClarityException $e) {
             // `{% parent %}` compiles the PARENT's fragment, so the failure is the
-            // parent's — it must name the parent template and line, not the child
+            // parent's â€” it must name the parent template and line, not the child
             // that spliced it in, and not the engine frame.
             $this->assertSame('errmap_layout', $e->templateName);
             $this->assertSame(2, $e->templateLine);
@@ -334,7 +334,7 @@ class SecurityErrorMappingTest extends BaseTestCase
 
     public function testTypeErrorOnFilterArgumentIsMappedToTemplateLine(): void
     {
-        // A typed filter parameter rejects the piped value → TypeError.  This is
+        // A typed filter parameter rejects the piped value â†’ TypeError.  This is
         // an Error (not an E_* diagnostic), so it can only be mapped by catching
         // it around the render call.
         TestEnvironment::engine()->addFilter('wants_string', static fn(string $v): string => $v);
@@ -374,7 +374,7 @@ class SecurityErrorMappingTest extends BaseTestCase
     /**
      * A PHP diagnostic (the most common template error) is mapped by the render
      * error handler, which reads the compiled class's metadata directly.  Both
-     * the file and its physical path must come out of that — the path travels
+     * the file and its physical path must come out of that â€” the path travels
      * with the source from the loader, so it is in the class even though the
      * loader is not consulted here.
      */
@@ -401,7 +401,7 @@ class SecurityErrorMappingTest extends BaseTestCase
      * still be mapped, not handed to the application handler.
      *
      * The compiled file's location is not derivable from the template name alone
-     * when two engines disagree about the cache directory — the live class was
+     * when two engines disagree about the cache directory â€” the live class was
      * declared from the first, so the error handler has to ask the class, not the
      * configured path.
      */
@@ -465,7 +465,7 @@ class SecurityErrorMappingTest extends BaseTestCase
 
     /**
      * The path is baked into the compiled class, so it survives even when the
-     * loader that supplied it has been swapped out — the whole reason it is
+     * loader that supplied it has been swapped out â€” the whole reason it is
      * carried with the source rather than re-resolved at error time.
      */
     public function testCompiledClassCarriesSourcePathsIncludingForNonFileLoaders(): void
@@ -482,11 +482,10 @@ class SecurityErrorMappingTest extends BaseTestCase
         $this->assertSame('one', $engine->renderPartial('array_paths', ['x' => 'one']));
 
         $cache = new \ReflectionProperty($engine, 'cache');
-        //$cache->setAccessible(true);
         $className = $cache->getValue($engine)->getLoadedClassName('array_paths');
 
         // A non-file loader has no path to report, so the parallel entry is ''
-        // rather than absent — the list stays index-aligned with sourceFiles.
+        // rather than absent â€” the list stays index-aligned with sourceFiles.
         $this->assertSame(['array_paths'], $className::$sourceFiles);
         $this->assertSame([''], $className::$sourcePaths);
     }
@@ -502,7 +501,7 @@ class SecurityErrorMappingTest extends BaseTestCase
 
         self::tpl('app_exception', "{% for item in items %}{{ item }}{% endfor %}");
 
-        // Rendering succeeds — the filter is never called here.  The point of the
+        // Rendering succeeds â€” the filter is never called here.  The point of the
         // test is that render() maps exceptions raised *during* rendering only;
         // verify the filter itself still throws its own type.
         $this->assertSame('', trim(self::render('app_exception', ['items' => []])));
@@ -574,7 +573,7 @@ class SecurityErrorMappingTest extends BaseTestCase
      * A deprecation raised by a template is an ordinary template diagnostic: it
      * must reach the application handler.  Excluding E_DEPRECATED from the
      * handler mask would keep Clarity's handler from ever being entered, so PHP
-     * would report it against the compiled cache file — an internal path — and
+     * would report it against the compiled cache file â€” an internal path â€” and
      * the application would neither see nor be able to suppress it.
      */
     public function testDeprecationInsideTemplateReachesApplicationHandler(): void
@@ -590,7 +589,7 @@ class SecurityErrorMappingTest extends BaseTestCase
         // counterpart ({@see \Clarity\ClarityEngineTrait::buildErrorHandler()}).
         // A production php.ini disables deprecations, and under that mask this
         // test would observe the native E_DEPRECATED rather than the
-        // E_USER_DEPRECATED it pins — so enable them for the duration, the same
+        // E_USER_DEPRECATED it pins â€” so enable them for the duration, the same
         // reason and shape as testANullStillRendersEmptyThroughAStringFilter().
         $savedReporting = \error_reporting(\E_ALL);
 

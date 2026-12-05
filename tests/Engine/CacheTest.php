@@ -83,10 +83,10 @@ class CacheTest extends BaseTestCase
     public function testInlineFilterCompilesWithoutRuntimeRegistryLookup(): void
     {
         self::tpl('inline_upper_cache', '{{ name |> upper }}');
+        $engine = TestEnvironment::engine();
         self::render('inline_upper_cache', ['name' => 'alice']);
 
-        $cache    = new Cache(TestEnvironment::cacheDir());
-        $compiled = file_get_contents((string) $cache->getLoadedCodeFile('inline_upper_cache'));
+        $compiled = $this->compiledSourceFrom($engine, 'inline_upper_cache');
 
         $this->assertIsString($compiled);
         $this->assertStringContainsString('mb_strtoupper', $compiled);
@@ -146,10 +146,10 @@ class CacheTest extends BaseTestCase
     public function testCompiledFileRecordsCompilerVersion(): void
     {
         self::tpl('cver', 'ok');
+        $engine = TestEnvironment::engine();
         self::render('cver');
 
-        $cache    = new Cache(TestEnvironment::cacheDir());
-        $compiled = file_get_contents((string) $cache->getLoadedCodeFile('cver'));
+        $compiled = $this->compiledSourceFrom($engine, 'cver');
 
         $this->assertIsString($compiled);
         $this->assertStringContainsString(
@@ -189,10 +189,10 @@ class CacheTest extends BaseTestCase
         // version travels in its own typed property, so no synthetic key may
         // appear anywhere in the emitted source.
         self::tpl('cver_deps', 'ok');
+        $engine = TestEnvironment::engine();
         self::render('cver_deps');
 
-        $cache    = new Cache(TestEnvironment::cacheDir());
-        $compiled = file_get_contents((string) $cache->getLoadedCodeFile('cver_deps'));
+        $compiled = $this->compiledSourceFrom($engine, 'cver_deps');
 
         $this->assertIsString($compiled);
         $this->assertStringNotContainsString('@compiler', $compiled);
@@ -276,9 +276,9 @@ class CacheTest extends BaseTestCase
         // `public static int $renderBodyLine = 0;` and compile() rewrites its
         // value), so a *missing* declaration can only come from a hand-tampered
         // or pre-feature file. The engine tolerates that at error-mapping time
-        // (staticPropertyOrDefault() → 0 → maps nothing) instead of forcing a
+        // (staticPropertyOrDefault() â†’ 0 â†’ maps nothing) instead of forcing a
         // recompile. This test therefore only pins the shape of the emitted
-        // declaration, not a cache guard — do not write docs claiming otherwise.
+        // declaration, not a cache guard â€” do not write docs claiming otherwise.
         $isolatedCache = sys_get_temp_dir() . DIRECTORY_SEPARATOR . 'clarity_test_bodyline_stale';
         $this->removeDir($isolatedCache);
         @mkdir($isolatedCache, 0755, true);
@@ -292,7 +292,7 @@ class CacheTest extends BaseTestCase
         $this->assertStringContainsString('renderBodyLine =', file_get_contents($file));
 
         // Stripping the declaration from the emitted class must be detectable at
-        // the text level. (Nothing in Cache.php keys off it — this only proves the
+        // the text level. (Nothing in Cache.php keys off it â€” this only proves the
         // declaration is a single, strippable occurrence; see the note above.)
         $stripped = preg_replace(
             '/^\s*public static int \$renderBodyLine = \d+;\s*$/m',
@@ -312,10 +312,10 @@ class CacheTest extends BaseTestCase
      * doc comments.
      *
      * OPcache retains doc comments (`opcache.save_comments`, on by default) but
-     * discards line comments, so a `/** … *\/` in the emitted class is copied
+     * discards line comments, so a `/** â€¦ *\/` in the emitted class is copied
      * into shared memory for every cached template while a `//` costs nothing.
      * Measured on the compiled page this test builds: 6,672 B vs 5,880 B of
-     * OPcache script memory, i.e. 792 B per template — and both collapse to
+     * OPcache script memory, i.e. 792 B per template â€” and both collapse to
      * 5,880 B under `opcache.save_comments=0`, which is what proves the whole
      * difference is the retained annotation.
      *
@@ -351,7 +351,7 @@ class CacheTest extends BaseTestCase
     }
 
     /**
-     * A positive revalidate window reuses a freshness verdict — and the window is
+     * A positive revalidate window reuses a freshness verdict â€” and the window is
      * a stated BOUND, not an optimisation that might quietly never expire.
      *
      * `isFresh()` costs one `filemtime()` syscall per dependency, on every render,
@@ -392,7 +392,7 @@ class CacheTest extends BaseTestCase
         $this->assertTrue($cache->isFresh('reval', $revision));
 
         // The template changes on disk. Inside the window the verdict is reused:
-        // that is the saving, and it is what makes the window a BOUND — the edit
+        // that is the saving, and it is what makes the window a BOUND â€” the edit
         // is picked up once the window ends, never later.
         file_put_contents($file, 'second');
         touch($file, time() + 2);
@@ -403,7 +403,6 @@ class CacheTest extends BaseTestCase
 
         // Age the recorded check past the window; the edit must now be visible.
         $prop = new \ReflectionProperty($cache, 'freshCheckedAt');
-        //$prop->setAccessible(true);
         $state = $prop->getValue($cache);
         $state['reval'] = [microtime(true) - 120, true];
         $prop->setValue($cache, $state);
@@ -435,12 +434,88 @@ class CacheTest extends BaseTestCase
     {
         $cache = new Cache(TestEnvironment::cacheDir());
         self::tpl('self_describing', 'v');
+        $engine = TestEnvironment::engine();
         self::render('self_describing');
 
-        $className = (string) $cache->getLoadedClassName('self_describing');
+        // Read through the engine's own cache: the per-template bookkeeping is
+        // per instance, so a new Cache on the same directory has loaded nothing.
+        $own       = new \ReflectionProperty($engine, 'cache');
+        $className = (string) $own->getValue($engine)->getLoadedClassName('self_describing');
 
         $this->assertSame(CompilerVersion::CURRENT, $className::$compilerVersion);
         $this->assertArrayHasKey('self_describing', $className::$dependencies);
         $this->assertSame([], \glob(\dirname($cache->cacheFilePath('self_describing')) . '/*.ptr') ?: []);
+    }
+
+    // =========================================================================
+    // Several cache directories in one process
+    // =========================================================================
+
+    /**
+     * Two engines in one process must each serve the template from their own
+     * cache directory.
+     *
+     * The bookkeeping that maps a template to its compiled class is keyed by
+     * cache path, because a template name alone does not identify a class: the
+     * same name compiles to different code under a different view root or policy,
+     * and each directory holds its own file. A map keyed by name alone hands the
+     * second engine the first one's class.
+     */
+    public function testTwoEnginesWithSeparateCacheDirsDoNotShareClasses(): void
+    {
+        $root = \sys_get_temp_dir() . \DIRECTORY_SEPARATOR . 'clarity_test_two_caches_' . \getmypid();
+        $this->removeDir($root);
+
+        $dirs = [];
+        foreach (['a', 'b'] as $tenant) {
+            $viewDir   = $root . \DIRECTORY_SEPARATOR . $tenant . \DIRECTORY_SEPARATOR . 'views';
+            $cacheDir  = $root . \DIRECTORY_SEPARATOR . $tenant . \DIRECTORY_SEPARATOR . 'cache';
+            $dirs[$tenant] = [$viewDir, $cacheDir];
+            @\mkdir($viewDir, 0755, true);
+            \file_put_contents($viewDir . \DIRECTORY_SEPARATOR . 'page.clarity.html', 'TENANT-' . $tenant);
+        }
+
+        $first  = new ClarityEngine();
+        $first->setViewPath($dirs['a'][0])->setCachePath($dirs['a'][1]);
+        $second = new ClarityEngine();
+        $second->setViewPath($dirs['b'][0])->setCachePath($dirs['b'][1]);
+
+        $this->assertSame('TENANT-a', $first->render('page'));
+        $this->assertSame('TENANT-b', $second->render('page'));
+
+        // Rendering again must not swap them, in either direction.
+        $this->assertSame('TENANT-a', $first->render('page'));
+        $this->assertSame('TENANT-b', $second->render('page'));
+
+        $this->removeDir($root);
+    }
+
+    /**
+     * Two engines sharing one cache directory must both work.
+     *
+     * The compiled file declares its class, and PHP declares a class once per
+     * process. The second engine therefore must not `require` a file whose class
+     * is already live, or it is a fatal redeclaration. The class name is a digest
+     * of the emitted source, so it can also be reached from a different directory;
+     * the guard is keyed on the declared class, not on the file.
+     */
+    public function testTwoEnginesSharingACacheDirDoNotRedeclare(): void
+    {
+        $cacheDir = \sys_get_temp_dir() . \DIRECTORY_SEPARATOR . 'clarity_test_shared_cache_' . \getmypid();
+        $this->removeDir($cacheDir);
+
+        $render = static function () use ($cacheDir): string {
+            $engine = new ClarityEngine();
+            $engine->setViewPath(TestEnvironment::viewDir())->setCachePath($cacheDir);
+
+            return $engine->renderPartial('shared_cache', ['name' => 'x']);
+        };
+
+        self::tpl('shared_cache', 'hi {{ name }}');
+
+        $this->assertSame('hi x', $render());
+        $this->assertSame('hi x', $render(), 'a second engine on the same directory must re-use the loaded class');
+
+        $this->removeDir($cacheDir);
     }
 }

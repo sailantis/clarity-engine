@@ -21,7 +21,7 @@ class FilterTrailingOperatorTest extends BaseTestCase
     {
         parent::setUp();
 
-        // A filter that always yields null — the only way a trailing `??` can
+        // A filter that always yields null â€” the only way a trailing `??` can
         // observe a difference, since the engine throws on a missing variable
         // before the filter ever runs.
         TestEnvironment::engine()->addFilter('nullish', static fn(mixed $v): mixed => null);
@@ -87,7 +87,7 @@ class FilterTrailingOperatorTest extends BaseTestCase
     }
 
     // =========================================================================
-    // Grouping — the trailing operator binds to the PRECEDING filter
+    // Grouping â€” the trailing operator binds to the PRECEDING filter
     // =========================================================================
 
     public function testTrailingCoalescingBindsToThePrecedingFilter(): void
@@ -111,7 +111,7 @@ class FilterTrailingOperatorTest extends BaseTestCase
 
         $body = $this->compiledBody('tr_group_php');
 
-        // `wrap(nullish('x') ?? 'fb')` — the fallback is INSIDE the outer call,
+        // `wrap(nullish('x') ?? 'fb')` â€” the fallback is INSIDE the outer call,
         // not appended after it.
         $this->assertStringContainsString(
             "\$__c_fn['wrap'](\$__c_fn['nullish']('x') ?? 'fb')",
@@ -124,7 +124,6 @@ class FilterTrailingOperatorTest extends BaseTestCase
     private function compiledBody(string $view): string
     {
         $cache = new \ReflectionProperty(TestEnvironment::engine(), 'cache');
-        //$cache->setAccessible(true);
         $className = $cache->getValue(TestEnvironment::engine())->getLoadedClassName($view);
         $this->assertIsString($className, 'the template must be compiled and loaded');
 

@@ -125,6 +125,27 @@ $engine->setLoader(new CompositeLoader(
 
 The loaders are tried in the order they are passed to the constructor. The first loader that returns a successful result wins.
 
+### Custom Loaders
+
+Implement `Clarity\Template\TemplateLoader`. Three methods are required:
+
+| Method | Purpose |
+| ------ | ------- |
+| `load(string $name): ?TemplateSource` | Resolve a name to its source and revision |
+| `getSubLoaders(): array` | Return wrapped loaders, or `[]` for a leaf |
+| `listTemplates(): iterable` | Enumerate every name `load()` accepts |
+
+`listTemplates()` supports [deploy-time warmup](#warming-the-cache-at-deploy-time),
+including partials never rendered directly. Every yielded name must resolve through
+`load($name)`. Enumeration may perform I/O because it runs during deployment, not per
+request. Loaders that cannot enumerate may return an empty iterable; warmup skips them.
+
+> **Upgrading from 0.7:** Custom loaders need to implement the new `listTemplates()`
+> method.
+
+`FileLoader::listTemplates()` scans recursively and skips dotfiles and symlinked
+directories to avoid escaping the view path or creating loops.
+
 ### setExtension() and Loaders
 
 When `setExtension()` is called on the engine it automatically propagates to all `FileLoader` instances inside any composite or domain-router loader:
@@ -197,24 +218,25 @@ The compiled class also records the debug-mode flag and a digest of the [policy]
 
 ```php
 $engine->setCachePath(__DIR__ . '/cache/clarity'); // must be writable by the web server
-$cachePath = $engine->getCachePath();              // default: sys_get_temp_dir() . '/clarity'
+$cachePath = $engine->getCachePath();              // default: sys_get_temp_dir() . '/clarity_cache'
 
 $engine->flushCache();  // delete every cached file
 ```
 
 ### Cache Directory Structure
 
-Cached files are organized by hash:
+Each compiled template is one file directly in the cache directory:
 
 ```
 cache/clarity/
-├── a1/a1b2c3d4…cdef.php     compiled class (views/home.clarity.html)
-├── b1/b2c3d4e5…a1b2.php     compiled class (layouts/main.clarity.html)
+├── a1b2c3d4e5f6a7b8.php     compiled class (views/home.clarity.html)
+├── b2c3d4e5f6a7b8a1.php     compiled class (layouts/main.clarity.html)
 └── ...
 ```
 
-Each name is a deterministic hash of the template name, so a template has exactly
-one cache file and a changed template overwrites it.
+Each file name is an `xxh3` hash of the template name, so a template has exactly
+one cache file and a changed template overwrites it. Directories left by 0.7.0 and
+earlier used a two-character bucket level; `flushCache()` still removes them.
 
 ### Warming the Cache at Deploy Time
 

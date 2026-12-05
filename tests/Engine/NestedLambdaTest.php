@@ -104,7 +104,7 @@ class NestedLambdaTest extends BaseTestCase
             ],
 
             // Shadowing: the inner lambda declares `x` itself, so it must use its
-            // OWN parameter — not capture the outer one.
+            // OWN parameter â€” not capture the outer one.
             'inner param shadows outer' => [
                 'nl_shadow',
                 '{{ map(items, x => map(words, x => x ~ "!")) |> json |> raw }}',
@@ -116,7 +116,7 @@ class NestedLambdaTest extends BaseTestCase
 
     /**
      * A lambda body is emitted as a NON-static arrow function, so it binds its
-     * captures implicitly — the enclosing parameter among them, and `$this` with
+     * captures implicitly â€” the enclosing parameter among them, and `$this` with
      * them.  There is no computed `use` clause any more, which is what removes the
      * whole class of "was the name captured?" mistakes.
      */
@@ -127,7 +127,7 @@ class NestedLambdaTest extends BaseTestCase
 
         $compiled = $this->compiledSource('nl_capture');
 
-        // Outer and inner are BOTH arrow functions — no `static`, no `use` clause.
+        // Outer and inner are BOTH arrow functions â€” no `static`, no `use` clause.
         $this->assertStringContainsString('fn(mixed $x): mixed =>', $compiled);
         $this->assertStringContainsString('fn(mixed $w): mixed =>', $compiled);
         $this->assertStringNotContainsString('static function(', $compiled);
@@ -137,7 +137,7 @@ class NestedLambdaTest extends BaseTestCase
     /**
      * An inner lambda that does NOT mention the outer parameter gets none of it:
      * an arrow function binds only what its body names, so a body reading the
-     * scope variable `count` never receives `$c` — the over-capture the old `use`
+     * scope variable `count` never receives `$c` â€” the over-capture the old `use`
      * computation had to guard against.
      */
     public function testInnerLambdaBindsOnlyWhatItsBodyNames(): void
@@ -170,7 +170,7 @@ class NestedLambdaTest extends BaseTestCase
             self::render('nl_shadow_capture', ['items' => ['IGNORED'], 'words' => ['p', 'q']])
         );
 
-        // Both arrows are emitted, and BOTH declare `$x` — so the shadowing is
+        // Both arrows are emitted, and BOTH declare `$x` â€” so the shadowing is
         // ordinary PHP scoping rather than a hand-computed capture list.
         $compiled = $this->compiledSource('nl_shadow_capture');
         $this->assertSame(2, \substr_count($compiled, 'fn(mixed $x): mixed =>'));
@@ -179,7 +179,7 @@ class NestedLambdaTest extends BaseTestCase
     public function testLambdaFrameStackIsCleanedUpAfterACompileError(): void
     {
         // Frames are pushed/popped around the body compile with `finally`, so an
-        // error thrown inside a nested lambda must not leave a frame behind — a
+        // error thrown inside a nested lambda must not leave a frame behind â€” a
         // stale frame would make a LATER compile on the same tokenizer resolve
         // roots as lambda parameters.
         $tokenizer = new \Clarity\Engine\Tokenizer();
@@ -187,7 +187,7 @@ class NestedLambdaTest extends BaseTestCase
 
         try {
             // The inner lambda declares TWO parameters; `map` accepts only one, so
-            // this raises from INSIDE the outer lambda's body compile — after the
+            // this raises from INSIDE the outer lambda's body compile â€” after the
             // outer frame has been pushed.
             $tokenizer->buildFilterCall('map(x => map(y, a, b => y))', '$__c_va');
             $this->fail('expected a compile error for the two-parameter inner lambda');
@@ -196,7 +196,6 @@ class NestedLambdaTest extends BaseTestCase
         // The lambda-frame stack lives on the tokenizer facade itself, as the
         // private `lambdaFrames` property (shared by the behaviour traits).
         $frames = new \ReflectionProperty($tokenizer, 'lambdaFrames');
-        //$frames->setAccessible(true);
 
         $this->assertSame(
             [],

@@ -192,7 +192,7 @@ class OpenModeTest extends BaseTestCase
     }
 
     // =========================================================================
-    // ${expr} / $$name — dynamic variable lookup (works in BOTH modes)
+    // ${expr} / $$name â€” dynamic variable lookup (works in BOTH modes)
     //
     // The lookup resolves against the render scope and loop locals, so it can
     // reach neither a superglobal nor an engine internal in either mode; the
@@ -256,8 +256,8 @@ class OpenModeTest extends BaseTestCase
     }
 
     /**
-     * In open mode a `{% set %}` lands in a PHP LOCAL — that is the whole point
-     * of the mode — so the dynamic lookup has to read the render frame's locals
+     * In open mode a `{% set %}` lands in a PHP LOCAL â€” that is the whole point
+     * of the mode â€” so the dynamic lookup has to read the render frame's locals
      * rather than the stale `$__c_va` seed.  Otherwise `${'x'}` would disagree
      * with the literal `{{ x }}` for the very same name.
      */
@@ -307,7 +307,7 @@ class OpenModeTest extends BaseTestCase
      * A macro parameter is the one binding site that spells a plain PHP local
      * itself, so it used to bypass `assertBindableName()`'s reserved-prefix rule.
      * Claiming `__c_fn` made the callable registry readable through the parameter
-     * in BOTH modes — in sandbox mode a filter use is enough to unpack it.
+     * in BOTH modes â€” in sandbox mode a filter use is enough to unpack it.
      */
     public function testMacroParameterCannotClaimAReservedName(): void
     {
@@ -412,7 +412,7 @@ class OpenModeTest extends BaseTestCase
     }
 
     /**
-     * The rule, not the sigil, is what gates a call — so a bare `obj.m()`
+     * The rule, not the sigil, is what gates a call â€” so a bare `obj.m()`
      * is a method call like any other once `methodCalls` is granted, and emits
      * the same PHP as `$obj.m()`. A template may therefore stay in dot syntax
      * after the rule is turned on, with nothing to rewrite.
@@ -457,8 +457,8 @@ class OpenModeTest extends BaseTestCase
         $engine->renderPartial('om_mc_same_bare', ['obj' => self::makeObject()]);
         $engine->renderPartial('om_mc_same_sigil', ['obj' => self::makeObject()]);
 
-        $bare  = self::emittedExpression($this->compiledSource('om_mc_same_bare'));
-        $sigil = self::emittedExpression($this->compiledSource('om_mc_same_sigil'));
+        $bare  = self::emittedExpression($this->compiledSourceFrom($engine, 'om_mc_same_bare'));
+        $sigil = self::emittedExpression($this->compiledSourceFrom($engine, 'om_mc_same_sigil'));
 
         $this->assertSame($sigil, $bare);
         $this->assertStringContainsString('->name()', $bare);
@@ -486,7 +486,7 @@ class OpenModeTest extends BaseTestCase
     }
 
     /**
-     * Root invocation is refused by a rule of its own, not by `methodCalls` —
+     * Root invocation is refused by a rule of its own, not by `methodCalls` â€”
      * so no grant would fix it and the message must not claim one would.
      */
     public function testRootInvocationMessageDoesNotNameARule(): void
@@ -549,7 +549,7 @@ class OpenModeTest extends BaseTestCase
     public function testPhpTagReadsIncomingVariableAsLocal(): void
     {
         // Open mode seeds the scope into locals, so a template variable is a
-        // plain PHP variable inside the tag — no internals, exactly as in
+        // plain PHP variable inside the tag â€” no internals, exactly as in
         // Blade / Stempler / Plates.
         self::tpl('om_php_read', '{% php echo strtoupper($title); %}');
         $this->assertSame('TITLE', self::openEngine()->renderPartial('om_php_read', ['title' => 'title']));
@@ -627,7 +627,7 @@ class OpenModeTest extends BaseTestCase
     public function testUndefinedRootStillCausesAnErrorInOpenMode(): void
     {
         // Scope seeding must NOT soften strict access: an unknown name is
-        // undefined in BOTH modes. (A `?? $__c_va[…]` fallback would silence it.)
+        // undefined in BOTH modes. (A `?? $__c_va[â€¦]` fallback would silence it.)
         self::tpl('om_undef', '{{ missing }}');
 
         $this->expectException(ClarityException::class);
@@ -674,7 +674,7 @@ class OpenModeTest extends BaseTestCase
     public function testPhpTagControlStructureWrapsMarkup(): void
     {
         // PHP structure in one tag, markup between, the closing keyword in
-        // another — the property no single-tag form can express.
+        // another â€” the property no single-tag form can express.
         self::tpl(
             'om_php_sa_if',
             "{% php if (\$__c_va['ok']) : %}YES{% php else : %}NO{% php endif %}"
@@ -791,7 +791,7 @@ class OpenModeTest extends BaseTestCase
     public function testEmptyPhpTagIsReported(): void
     {
         // `{% php %}` with no body is not a tag: it has no code to run. (The
-        // `…{% endphp %}` block spelling it used to open is no longer supported,
+        // `â€¦{% endphp %}` block spelling it used to open is no longer supported,
         // so nothing but `{% php <code> %}` compiles.)
         self::tpl('om_php_empty', '{% php %}');
 
@@ -841,7 +841,7 @@ class OpenModeTest extends BaseTestCase
 
     public function testSetThisIsRejectedAsAClarityException(): void
     {
-        // `$this = …` is an UNCATCHABLE PHP fatal, so it has to be caught while
+        // `$this = â€¦` is an UNCATCHABLE PHP fatal, so it has to be caught while
         // compiling. It is a syntax-validity check, not a sandbox rule, and
         // applies in both modes.
         self::tpl('om_set_this', "{% set this = 'x' %}");
@@ -969,7 +969,6 @@ class OpenModeTest extends BaseTestCase
     private static function loadedPolicyDigest(TestClarityEngine $engine, string $view): string
     {
         $prop = new \ReflectionProperty($engine, 'cache');
-        //$prop->setAccessible(true);
 
         /** @var \Clarity\Engine\Cache $cache */
         $cache     = $prop->getValue($engine);
