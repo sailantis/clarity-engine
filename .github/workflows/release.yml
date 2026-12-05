@@ -67,8 +67,27 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ steps.tag.outputs.tag }}
         run: |
-          if gh release view "$TAG" >/dev/null 2>&1; then
-            gh release edit "$TAG" --title "$TAG" --notes-file /tmp/notes.md
+          # An alpha/beta/rc/dev tag is a PRE-RELEASE, and GitHub must say so or
+          # the release page is indistinguishable from a final one — which is the
+          # whole reason for tagging a candidate at all. Matched on the numeric
+          # segment so `v0.8.0-rc.1` and `v1.0.0-beta2` both qualify, while a
+          # suffix that merely CONTAINS those letters (e.g. a codename) does not.
+          if printf '%s' "$TAG" | grep -Eq '-(dev|alpha|beta|rc)[.-]?[0-9]*$'; then
+            IS_PRE=true
+            echo "Publishing $TAG as a pre-release"
           else
-            gh release create "$TAG" --title "$TAG" --notes-file /tmp/notes.md --verify-tag
+            IS_PRE=false
+            echo "Publishing $TAG as a final release"
+          fi
+
+          # The flag is stated on BOTH paths. On edit it is load-bearing: without
+          # it, re-running the publish for a FINAL tag keeps whatever prerelease
+          # flag the earlier run set, so a release promoted from a candidate would
+          # stay marked pre-release forever. `gh` takes the value as =true/=false.
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release edit "$TAG" --title "$TAG" --notes-file /tmp/notes.md \
+              --prerelease="$IS_PRE"
+          else
+            gh release create "$TAG" --title "$TAG" --notes-file /tmp/notes.md \
+              --verify-tag --prerelease="$IS_PRE"
           fi

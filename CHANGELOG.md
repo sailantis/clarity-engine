@@ -7,29 +7,76 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.8.0-rc.1] - 2026-12-05
+
+Install with `composer require`. This **minor** release adds deploy-time template
+warmup and removes a public constant; see **Removed**.
+
+**Custom template loaders must implement `TemplateLoader::listTemplates()`.** PHP
+will reject loaders that omit it. Warmup uses this method to include partials that
+are never rendered directly. Loaders that cannot enumerate templates can return an
+empty iterable.
+
+Rendered output is unchanged. Changed cache paths require each template to be
+recompiled once after upgrading.
+
 ### Added
 
 - **Template warmup.** `ClarityEngine::warmCache()` and `Engine\TemplateWarmer` compile
   all templates enumerated by the loader, including include-only partials. Failures are
   reported per template and do not stop the run. Generated PHP is validated with
   `token_get_all(TOKEN_PARSE)` before writing, and existing cache files are preserved.
-  `WarmupResult` reports
-  `written`, `unchanged`, and `failed`. Warmup uses the engine's policy and debug mode
-  to avoid recompilation on first render.
+  `WarmupResult` reports `written`, `unchanged`, and `failed`. Warmup uses the engine's
+  policy and debug mode to avoid recompilation on first render.
 - **`TemplateLoader::listTemplates()`.** Loaders can enumerate their templates.
   `CompositeLoader` preserves `load()`'s first-wins precedence, and
   `DomainRouterLoader` prefixes names with `domain::`. `FileLoader` walks recursively,
   skipping dotfiles and symlinked directories.
+- **`Engine\CompilerVersion`.** A standalone holder of the compiler version constant,
+  so the cache can compare versions without loading the compiler.
 - `Cache::write()`, which writes a compiled template without loading its class.
 
 ### Changed
 
 - **Compiler version checks avoid loading the compiler.** `Cache::isFresh()` now reads
-  `Engine\CompilerVersion::CURRENT`; `Compiler::COMPILER_VERSION` remains an alias.
-  Fresh-cache requests load 18 instead of 25 files and take about 1 ms instead of 6 ms.
-- **Compiled templates use a flat cache layout.** Files are stored as `<hash>.php`
-  directly in `cachePath`, created on first write. `flushCache()` remains recursive and
-  removes legacy bucket directories.
+  `Engine\CompilerVersion::CURRENT`, a class of its own, so a fresh-cache request no
+  longer loads the `Compiler` class and its traits.
+- **Compiled templates use a flat cache layout and a shorter hash.** Files are stored
+  as `<hash>.php` directly in `cachePath`, created on first write, and the name is
+  hashed with `xxh3` instead of `xxh128`. `flushCache()` remains recursive and removes
+  legacy bucket directories left by 0.7.0 and earlier.
+- **`Cache::load()` resolves a compiled file before requiring it.** The class a cache
+  file declares is read from its opening bytes — or, if that is inconclusive, found
+  among the classes already declared — so a file whose class is already live is not
+  required a second time. That makes several engines in one process safe, whether
+  they share a cache directory or hold the same class under different paths.
+- **Compiled templates guard against re-declaration.** Every generated file now opens
+  with `if (class_exists('<class>', false)) { return '<class>'; }`, so requiring a
+  cache file whose class is already declared returns the name instead of attempting a
+  second declaration and fataling. This is the emitted-code half of the previous
+  change and the reason `Engine\CompilerVersion::CURRENT` moved to 37: cache entries
+  written by an earlier 0.8.0 development build are recompiled once on upgrade.
+- **The cache's per-template registries are per instance, not process-wide.**
+  `Cache::$classNames` and `$files` are no longer `static`, and `setPath()` clears
+  both. Two engines on the same cache directory no longer observe each other's loaded
+  templates; each reports only what it loaded itself. Code that relied on one `Cache`
+  instance seeing a class another instance had loaded must read it through the engine
+  that compiled it — `getLoadedClassName()` on a fresh instance now returns `null`
+  rather than another engine's entry.
+- **`Cache::setPath()` refuses to redirect a cache that has already loaded a
+  template** and throws `LogicException` instead. The bookkeeping that maps a
+  template to its class describes one directory. Create a new engine for a new path;
+  a fresh instance may still choose one.
+- Inline `script`/`style` context detection skips its regexes when the text contains
+  neither tag, and block merging reuses the layout's existing tag scan instead of
+  re-scanning each block body.
+
+### Removed
+
+- **`Compiler::COMPILER_VERSION`.** Use `Engine\CompilerVersion::CURRENT`. The
+  constant is gone rather than aliased so that reading it never pulls in the compiler
+  and its traits; anything comparing against `Compiler::COMPILER_VERSION` must be
+  repointed.
 
 ## [0.7.0] - 2026-12-02
 
@@ -1459,7 +1506,9 @@ setSandboxMode(false) to let a PHP function of the same name be used.` The
   removed the documented-but-unimplemented `loop` object.
 - Removed a stale docblock reference to a `castToArray()` that no longer exists.
 
-[Unreleased]: https://github.com/sailantis/clarity-engine/compare/v0.7.0...HEAD
+[Unreleased]: https://github.com/sailantis/clarity-engine/compare/v0.8.0-rc.1...HEAD
+[0.8.0-rc.1]: https://github.com/sailantis/clarity-engine/releases/tag/v0.8.0-rc.1
+[0.8.0]: https://github.com/sailantis/clarity-engine/releases/tag/v0.8.0
 [0.7.0]: https://github.com/sailantis/clarity-engine/releases/tag/v0.7.0
 [0.6.0]: https://github.com/sailantis/clarity-engine/releases/tag/v0.6.0
 [0.5.0]: https://github.com/sailantis/clarity-engine/releases/tag/v0.5.0
