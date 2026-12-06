@@ -2,7 +2,7 @@
 <rect x="0.5" y="0.5" width="959" height="343" rx="8" fill="#ffffff" stroke="#e2e8f0"/>
 <text x="70" y="30" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif" font-size="16" font-weight="700" fill="#1e293b" text-anchor="start">First render (fresh process, cold template cache) — Objects as arrays</text>
 <text x="70" y="50" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif" font-size="11" font-weight="400" fill="#64748b" text-anchor="start" font-style="italic">linear scale · lower is better · unit: ms</text>
-<text x="70" y="62" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif" font-size="11" font-weight="400" fill="#64748b" text-anchor="start" font-style="italic">Clarity dev-main (v0.7.0-1-g95e2339) · NativeEngine (Azera) dev-main (v0.7.0-3-gcd7a45d) · Plates 3.6.0 · Blade 12.69.2 · Twig 3.27.0 · Stempler 3.17.2 · Latte 3.1.6</text>
+<text x="70" y="62" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif" font-size="11" font-weight="400" fill="#64748b" text-anchor="start" font-style="italic">Clarity dev-main (v0.8.0-rc.1) · NativeEngine (Azera) dev-main (v0.7.0-4-g888270c+dirty) · Plates 3.6.0 · Blade 12.69.2 · Twig 3.27.0 · Stempler 3.17.2 · Latte 3.1.6</text>
 <line x1="70" y1="292" x2="944" y2="292" stroke="#f1f5f9" stroke-width="1"/>
 <text x="62" y="296" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif" font-size="10" font-weight="400" fill="#64748b" text-anchor="end">0.000</text>
 <line x1="70" y1="235.5" x2="944" y2="235.5" stroke="#f1f5f9" stroke-width="1"/>
@@ -14,25 +14,25 @@
 <line x1="70" y1="66" x2="944" y2="66" stroke="#f1f5f9" stroke-width="1"/>
 <text x="62" y="70" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif" font-size="10" font-weight="400" fill="#64748b" text-anchor="end">100</text>
 <line x1="70" y1="292" x2="944" y2="292" stroke="#cbd5e1" stroke-width="1"/>
-<rect x="101.21" y="289.15" width="62.43" height="2.85" rx="3" fill="#777bb3"/>
-<text x="132.43" y="283.15" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif" font-size="10" font-weight="600" fill="#1e293b" text-anchor="middle">1.26</text>
+<rect x="101.21" y="289.12" width="62.43" height="2.88" rx="3" fill="#777bb3"/>
+<text x="132.43" y="283.12" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif" font-size="10" font-weight="600" fill="#1e293b" text-anchor="middle">1.27</text>
 <text x="132.43" y="310" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif" font-size="11" font-weight="500" fill="#1e293b" text-anchor="middle">native</text>
-<rect x="226.07" y="283.4" width="62.43" height="8.6" rx="3" fill="#e8590c"/>
-<text x="257.29" y="277.4" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif" font-size="10" font-weight="600" fill="#1e293b" text-anchor="middle">3.81</text>
+<rect x="226.07" y="285.87" width="62.43" height="6.13" rx="3" fill="#e8590c"/>
+<text x="257.29" y="279.87" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif" font-size="10" font-weight="600" fill="#1e293b" text-anchor="middle">2.71</text>
 <text x="257.29" y="310" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif" font-size="11" font-weight="500" fill="#1e293b" text-anchor="middle">plates</text>
-<rect x="350.93" y="220.76" width="62.43" height="71.24" rx="3" fill="#3459e6"/>
-<text x="382.14" y="214.76" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif" font-size="10" font-weight="600" fill="#1e293b" text-anchor="middle">31.5</text>
+<rect x="350.93" y="278.52" width="62.43" height="13.48" rx="3" fill="#3459e6"/>
+<text x="382.14" y="272.52" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif" font-size="10" font-weight="600" fill="#1e293b" text-anchor="middle">5.97</text>
 <text x="382.14" y="310" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif" font-size="11" font-weight="500" fill="#1e293b" text-anchor="middle">clarity</text>
-<rect x="475.79" y="201.88" width="62.43" height="90.12" rx="3" fill="#e5484d"/>
-<text x="507" y="195.88" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif" font-size="10" font-weight="600" fill="#1e293b" text-anchor="middle">39.9</text>
+<rect x="475.79" y="245.16" width="62.43" height="46.84" rx="3" fill="#e5484d"/>
+<text x="507" y="239.16" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif" font-size="10" font-weight="600" fill="#1e293b" text-anchor="middle">20.7</text>
 <text x="507" y="310" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif" font-size="11" font-weight="500" fill="#1e293b" text-anchor="middle">blade</text>
-<rect x="600.64" y="143.42" width="62.43" height="148.58" rx="3" fill="#0b7285"/>
-<text x="631.86" y="137.42" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif" font-size="10" font-weight="600" fill="#1e293b" text-anchor="middle">65.7</text>
-<text x="631.86" y="310" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif" font-size="11" font-weight="500" fill="#1e293b" text-anchor="middle">stempler</text>
-<rect x="725.5" y="142.46" width="62.43" height="149.54" rx="3" fill="#8044db"/>
-<text x="756.71" y="136.46" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif" font-size="10" font-weight="600" fill="#1e293b" text-anchor="middle">66.2</text>
-<text x="756.71" y="310" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif" font-size="11" font-weight="500" fill="#1e293b" text-anchor="middle">twig</text>
-<rect x="850.36" y="75.09" width="62.43" height="216.91" rx="3" fill="#d6336c"/>
-<text x="881.57" y="69.09" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif" font-size="10" font-weight="600" fill="#1e293b" text-anchor="middle">96.0</text>
+<rect x="600.64" y="152.72" width="62.43" height="139.28" rx="3" fill="#8044db"/>
+<text x="631.86" y="146.72" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif" font-size="10" font-weight="600" fill="#1e293b" text-anchor="middle">61.6</text>
+<text x="631.86" y="310" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif" font-size="11" font-weight="500" fill="#1e293b" text-anchor="middle">twig</text>
+<rect x="725.5" y="149.55" width="62.43" height="142.45" rx="3" fill="#0b7285"/>
+<text x="756.71" y="143.55" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif" font-size="10" font-weight="600" fill="#1e293b" text-anchor="middle">63.0</text>
+<text x="756.71" y="310" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif" font-size="11" font-weight="500" fill="#1e293b" text-anchor="middle">stempler</text>
+<rect x="850.36" y="99.64" width="62.43" height="192.36" rx="3" fill="#d6336c"/>
+<text x="881.57" y="93.64" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif" font-size="10" font-weight="600" fill="#1e293b" text-anchor="middle">85.1</text>
 <text x="881.57" y="310" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif" font-size="11" font-weight="500" fill="#1e293b" text-anchor="middle">latte</text>
 </svg>

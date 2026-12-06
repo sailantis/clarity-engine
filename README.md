@@ -359,11 +359,11 @@ Clarity is measured against the other popular PHP template engines rendering
 the same page, on the same machine and PHP build. The two charts below are
 generated from the benchmark.
 
-![Per-render time](docs/images/benchmarks/mixed-render-time.svg)
+![Per-render time](docs/images/benchmarks/mixed-render-time.svg?v=a4b14783ea)
 
 The render-time dot is the median; its caps show the fastest observation and p95.
 
-![Memory retained per run](docs/images/benchmarks/mixed-memory.svg)
+![Memory retained per run](docs/images/benchmarks/mixed-memory.svg?v=9e747d8329)
 
 The memory bar spans the loaded baseline to peak use; its dot shows memory
 retained after the run. Each engine is measured in a fresh process.
