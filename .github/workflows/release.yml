@@ -72,7 +72,14 @@ jobs:
           # whole reason for tagging a candidate at all. Matched on the numeric
           # segment so `v0.8.0-rc.1` and `v1.0.0-beta2` both qualify, while a
           # suffix that merely CONTAINS those letters (e.g. a codename) does not.
-          if printf '%s' "$TAG" | grep -Eq '-(dev|alpha|beta|rc)[.-]?[0-9]*$'; then
+          #
+          # `--` is not decoration: the pattern STARTS with `-`, so without it
+          # grep reads `-(dev|alpha|beta|rc)…` as an option list and exits 2 with
+          # "invalid option -- '('". Inside `if` that failure is a false branch,
+          # so v0.8.0-rc.1 was published as a FINAL release -- silently, with the
+          # workflow green. The sibling azera-framework workflow uses bash's own
+          # `=~` instead and never had the bug.
+          if printf '%s' "$TAG" | grep -Eq -- '-(dev|alpha|beta|rc)[.-]?[0-9]*$'; then
             IS_PRE=true
             echo "Publishing $TAG as a pre-release"
           else
