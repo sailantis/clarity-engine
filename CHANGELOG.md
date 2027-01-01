@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.8.0] - 2027-01-01
+
+Install with `composer require`. Stable release of the 0.8 line, with the same library
+content as 0.8.0-rc.1: deploy-time template warmup, `TemplateLoader::listTemplates()` and
+the cache changes described below. No library changes since the candidate.
+
 ## [0.8.0-rc.1] - 2026-12-05
 
 Install with `composer require`. This **minor** release adds deploy-time template
@@ -1506,7 +1512,7 @@ setSandboxMode(false) to let a PHP function of the same name be used.` The
   removed the documented-but-unimplemented `loop` object.
 - Removed a stale docblock reference to a `castToArray()` that no longer exists.
 
-[Unreleased]: https://github.com/sailantis/clarity-engine/compare/v0.8.0-rc.1...HEAD
+[Unreleased]: https://github.com/sailantis/clarity-engine/compare/v0.8.0...HEAD
 [0.8.0-rc.1]: https://github.com/sailantis/clarity-engine/releases/tag/v0.8.0-rc.1
 [0.8.0]: https://github.com/sailantis/clarity-engine/releases/tag/v0.8.0
 [0.7.0]: https://github.com/sailantis/clarity-engine/releases/tag/v0.7.0
